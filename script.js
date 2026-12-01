@@ -1,7 +1,14 @@
 
 // SATWO STUDIO BOOKING SYSTEM 2027
 // Version 0.3 - Interactive Time Slot Grid
+// SUPABASE CONNECTION
+const SUPABASE_URL = "https://llqzgseaxhrgpihphhcq.supabase.co";
+const SUPABASE_KEY = "sb_publishable_gzfwRj5_LJn7PPUCCQsmLw_4z7tymZt";
 
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
 const settings = {
     normalPrice: 160,
     rayaPrice: 220,
