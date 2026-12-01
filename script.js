@@ -238,7 +238,10 @@ function formatDate(value) {
 
 // Generate interactive time slots
 
-function generateSlots() {
+let slotRequestId = 0;
+
+async function generateSlots() {
+    const requestId = ++slotRequestId;
 
     timeSlots.innerHTML = "";
     time.value = "";
@@ -254,7 +257,30 @@ function generateSlots() {
 
         return;
     }
+timeSlots.textContent = "Sedang menyemak slot...";
 
+const { data: bookedData, error } =
+    await supabaseClient.rpc("get_booked_slots", {
+        p_deco: deco.value.toLowerCase(),
+        p_date: date.value
+    });
+
+if (requestId !== slotRequestId) return;
+
+if (error) {
+    console.error(error);
+    timeSlots.textContent =
+        "Gagal menyemak slot. Sila pilih semula tarikh.";
+    return;
+}
+
+const bookedTimes = new Set(
+    (bookedData || []).map(slot =>
+        slot.slot_time.slice(0, 5)
+    )
+);
+
+timeSlots.innerHTML = "";
     // Slot legend
 
     const legend = document.createElement("div");
@@ -360,6 +386,11 @@ function generateSlots() {
 
             button.textContent = formatTime(minutes);
             button.dataset.time = formatTimeValue(minutes);
+          if (bookedTimes.has(button.dataset.time)) {
+    button.disabled = true;
+    button.classList.add("booked");
+    button.title = "Slot telah ditempah";
+}
 
             button.setAttribute("aria-pressed", "false");
 
