@@ -750,6 +750,8 @@ payDepositBtn.addEventListener("click", async () => {
         for (const [id,amount] of [["payment-total",result.total_amount],["payment-deposit",result.deposit_amount],["payment-balance",result.balance_after_deposit]]) {
             if (amount != null && Number.isFinite(Number(amount))) document.getElementById(id).textContent = formatMoney(Number(amount));
         }
+        if (!/^[a-f0-9]{64}$/.test(result.confirmation_token || "")) throw new Error("Missing confirmation token");
+        sessionStorage.setItem("satwo_confirmation_token", result.confirmation_token);
         checkoutMessage.textContent = "Sedang membawa anda ke pembayaran FPX. Jika tidak dialihkan, tekan pautan di bawah.";
         const link = document.createElement("a"); link.href = checkout.href; link.className = "primary-button"; link.textContent = "Teruskan ke CHIP"; checkoutMessage.append(document.createElement("br"),link);
         window.location.assign(checkout.href);
