@@ -746,12 +746,13 @@ payDepositBtn.addEventListener("click", async () => {
         const result = await response.json();
         if (!response.ok || result.success !== true) {checkoutMessage.textContent = (result.message || "Tempahan tidak dapat diproses.") + (result.retry_same_request ? " Cuba semula tanpa mengubah maklumat." : ""); return;}
         const checkout = new URL(result.checkout_url);
-        if (checkout.protocol !== "https:") throw new Error("Invalid checkout");
+        if (checkout.protocol !== "https:" || checkout.hostname !== "gate.chip-in.asia" || checkout.port || checkout.username || checkout.password) throw new Error("Invalid checkout");
         for (const [id,amount] of [["payment-total",result.total_amount],["payment-deposit",result.deposit_amount],["payment-balance",result.balance_after_deposit]]) {
             if (amount != null && Number.isFinite(Number(amount))) document.getElementById(id).textContent = formatMoney(Number(amount));
         }
-        checkoutMessage.textContent = "Tempahan belum disahkan. Teruskan pembayaran FPX di CHIP.";
+        checkoutMessage.textContent = "Sedang membawa anda ke pembayaran FPX. Jika tidak dialihkan, tekan pautan di bawah.";
         const link = document.createElement("a"); link.href = checkout.href; link.className = "primary-button"; link.textContent = "Teruskan ke CHIP"; checkoutMessage.append(document.createElement("br"),link);
+        window.location.assign(checkout.href);
     } catch {checkoutMessage.textContent = "Sambungan terganggu. Cuba semula tanpa mengubah maklumat.";}
     finally {submitting = false; securityToken = ""; backToCustomerBtn.disabled = false; if (widgetId !== null) window.turnstile.reset(widgetId); updateDepositButton();}
 });
