@@ -9,6 +9,29 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_KEY
 );
+// Temporary private testing access. Key stays in memory only.
+let privateTestKey = "";
+if (new URLSearchParams(location.search).get("private-test") === "1") {
+    const entered = window.prompt("Private testing sa'two studio — masukkan private test key:");
+    if (entered && /^[a-f0-9]{64}$/i.test(entered.trim())) {
+        privateTestKey = entered.trim();
+    }
+}
+
+async function privateAvailability(decoValue, dateValue) {
+    try {
+        const response = await fetch(SUPABASE_URL + "/functions/v1/customer-create-booking", {
+            method: "POST",
+            headers: {"Content-Type": "application/json", apikey: SUPABASE_KEY, "x-private-test-key": privateTestKey},
+            body: JSON.stringify({action: "private_availability", deco: decoValue, date: dateValue}),
+            signal: AbortSignal.timeout(15000)
+        });
+        const result = await response.json();
+        if (!response.ok || result.success !== true || !Array.isArray(result.slots)) return {data: null, error: true};
+        return {data: result.slots, error: null};
+    } catch { return {data: null, error: true}; }
+}
+
 const settings = {
     normalPrice: 160,
     rayaPrice: 220,
@@ -261,9 +284,11 @@ async function generateSlots() {
     }
 timeSlots.textContent = "Sedang menyemak slot...";
 
-const { data: available, error } = await supabaseClient.rpc("get_available_slots", {
-    p_deco: deco.value.toLowerCase(), p_date: date.value
-});
+const { data: available, error } = privateTestKey
+    ? await privateAvailability(deco.value.toLowerCase(), date.value)
+    : await supabaseClient.rpc("get_available_slots", {
+        p_deco: deco.value.toLowerCase(), p_date: date.value
+    });
 if (requestId !== slotRequestId) return;
 timeSlots.innerHTML = "";
 if (error || !Array.isArray(available) || !available.length) {
@@ -715,7 +740,7 @@ payDepositBtn.addEventListener("click", async () => {
     submitting = true; updateDepositButton(); backToCustomerBtn.disabled = true;
     checkoutMessage.textContent = "Sedang menyediakan pembayaran. Jangan tutup halaman.";
     try {
-        const response = await fetch(SUPABASE_URL + "/functions/v1/customer-create-booking", {method:"POST",headers:{"Content-Type":"application/json",apikey:SUPABASE_KEY},body:JSON.stringify({...payload,idempotency_key:requestKey,turnstile_token:securityToken}),signal:AbortSignal.timeout(45000)});
+        const response = await fetch(SUPABASE_URL + "/functions/v1/customer-create-booking", {method:"POST",headers:{"Content-Type":"application/json",apikey:SUPABASE_KEY,...(privateTestKey ? {"x-private-test-key":privateTestKey} : {})},body:JSON.stringify({...payload,idempotency_key:requestKey,turnstile_token:securityToken}),signal:AbortSignal.timeout(45000)});
         const result = await response.json();
         if (!response.ok || result.success !== true) {checkoutMessage.textContent = (result.message || "Tempahan tidak dapat diproses.") + (result.retry_same_request ? " Cuba semula tanpa mengubah maklumat." : ""); return;}
         const checkout = new URL(result.checkout_url);
