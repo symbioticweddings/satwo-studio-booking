@@ -300,7 +300,9 @@ for (const value of [...new Set(available.map(x => String(x.slot_time).slice(0,5
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) continue;
     const button = document.createElement("button");
     button.type = "button"; button.className = "slot-button";
-    button.dataset.time = value; button.textContent = value;
+    button.dataset.time = value;
+    const [hours, minutes] = value.split(":").map(Number);
+    button.textContent = formatTime(hours * 60 + minutes);
     button.setAttribute("aria-pressed", "false");
     button.onclick = () => {
         grid.querySelectorAll("button").forEach(b => {b.classList.toggle("active", b === button); b.setAttribute("aria-pressed", String(b === button));});
