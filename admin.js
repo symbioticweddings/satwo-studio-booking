@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 const db=createClient('https://llqzgseaxhrgpihphhcq.supabase.co','sb_publishable_gzfwRj5_LJn7PPUCCQsmLw_4z7tymZt',{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});
 const $=id=>document.getElementById(id);let factorId=null,busy=false;
-function show(id){for(const x of ['login','mfa','ready'])$(x).hidden=x!==id;$('logout').hidden=id==='login';$('qr').hidden=true;$('otp').value='';}
+function show(id){document.body.classList.toggle('dashboard',id==='ready');if(id==='ready')navigate(0);for(const x of ['login','mfa','ready'])$(x).hidden=x!==id;$('logout').hidden=id==='login';$('qr').hidden=true;$('otp').value='';}
 function message(s){$('message').textContent=s;}
 async function access(){const {data,error}=await db.rpc('get_studio_admin_access');if(error||data?.authorized!==true)throw Error('Akses admin tidak dibenarkan.');return data;}
 async function reset(){await db.auth.signOut({scope:'local'});factorId=null;$('qr').removeAttribute('src');$('password').value='';show('login');}
@@ -11,3 +11,7 @@ $('loginForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{co
 $('mfaForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{if(!factorId)throw Error('Sila log masuk semula.');const code=$('otp').value.trim();$('otp').value='';const {error}=await db.auth.mfa.challengeAndVerify({factorId,code});if(error)throw Error('Kod tidak sah atau tamat tempoh. Cuba kod baharu.');try{await ready();}catch(err){await reset();throw err;}});});
 $('logout').addEventListener('click',()=>run(async()=>{await reset();}));
 db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){factorId=null;$('qr').removeAttribute('src');show('login');}});
+
+const pages=['Dashboard','Tempahan','Jadual & Slot','Pembayaran','Shooter & Staff','Tempahan Frame','Voucher & Promosi','Laporan','Tetapan Studio'];
+function navigate(i){$('pageTitle').textContent=pages[i];$('moduleTitle').textContent=pages[i];$('overview').hidden=i!==0;$('module').hidden=i===0;document.querySelectorAll('.nav').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.page)===i)));}
+document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>run(async()=>{try{const a=await access();if(a.mfa_verified!==true)throw Error('MFA diperlukan.');navigate(Number(b.dataset.page));}catch(e){await reset();throw e;}})));
