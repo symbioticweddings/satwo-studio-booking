@@ -32,4 +32,4 @@ async function loadBookings(n){clearBookings();if(n===0)activeFilters={p_search:
 $('filters').addEventListener('submit',e=>{e.preventDefault();run(()=>loadBookings(0));});$('prevBooking').addEventListener('click',()=>{if(page>0)run(()=>loadBookings(page-1));});$('nextBooking').addEventListener('click',()=>{if((page+1)*25<total)run(()=>loadBookings(page+1));});
 
 document.querySelectorAll('[data-jump]').forEach(b=>b.addEventListener('click',()=>document.querySelector('.nav[data-page="'+b.dataset.jump+'"]').click()));
-const glyphs=['⌂','▣','◷','▤','♙','▧','◇','▥','⚙'];document.querySelectorAll('.nav').forEach((b,i)=>{const icon=document.createElement('span');icon.className='nav-icon';icon.setAttribute('aria-hidden','true');icon.textContent=glyphs[i];b.prepend(icon);});
+
