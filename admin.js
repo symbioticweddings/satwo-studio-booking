@@ -74,5 +74,19 @@ run(async()=>{
  const {data,error}=await db.auth.getSession();
  if(error){message('Sesi tidak dapat dipulihkan. Sila log masuk semula.');return;}
  if(!data.session)return;
- try{await ready();}catch(e){await reset();throw e;}
+ // Validate the restored session on the server before showing any admin data.
+ try {
+  const {data: userData,error: userError}=await db.auth.getUser();
+  if(userError||!userData.user)throw Error('Sesi tidak dapat disahkan. Cuba reload semula atau log masuk semula.');
+  const {data: aal,error: aalError}=await db.auth.mfa.getAuthenticatorAssuranceLevel();
+  if(aalError)throw Error('Semakan MFA gagal. Cuba reload semula.');
+  if(aal.currentLevel!=='aal2'){
+   await access();
+   const {data: factors,error: factorError}=await db.auth.mfa.listFactors();
+   const existing=factors?.totp?.find(f=>f.status==='verified');
+   if(factorError||!existing)throw Error('Sila log masuk semula untuk pengesahan MFA.');
+   factorId=existing.id;show('mfa');$('instruction').textContent='Masukkan kod daripada aplikasi Authenticator.';return;
+  }
+  await ready();
+ }catch(e){show('login');throw e;}
 });
