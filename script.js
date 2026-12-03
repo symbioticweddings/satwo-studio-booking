@@ -245,6 +245,8 @@ async function generateSlots() {
 
     timeSlots.innerHTML = "";
     time.value = "";
+    expandFirstSlot();
+    updateSummary();
 
     if (!deco.value || !date.value ||
         !date.checkValidity()) {
@@ -259,180 +261,31 @@ async function generateSlots() {
     }
 timeSlots.textContent = "Sedang menyemak slot...";
 
-const { data: bookedData, error } =
-    await supabaseClient.rpc("get_booked_slots", {
-        p_deco: deco.value.toLowerCase(),
-        p_date: date.value
-    });
-
+const { data: available, error } = await supabaseClient.rpc("get_available_slots", {
+    p_deco: deco.value.toLowerCase(), p_date: date.value
+});
 if (requestId !== slotRequestId) return;
-
-if (error) {
-    console.error(error);
-    timeSlots.textContent =
-        "Gagal menyemak slot. Sila pilih semula tarikh.";
-    return;
-}
-
-const bookedTimes = new Set(
-    (bookedData || []).map(slot =>
-        slot.slot_time.slice(0, 5)
-    )
-);
-
 timeSlots.innerHTML = "";
-    // Slot legend
-
-    const legend = document.createElement("div");
-
-    legend.className = "slot-legend";
-
-    legend.innerHTML = `
-        <span>
-            <i class="legend-dot"></i>
-            Slot kosong
-        </span>
-        <span>
-            <i class="legend-dot selected"></i>
-            Dipilih
-        </span>
-        <span>
-            <i class="legend-dot booked"></i>
-            Penuh
-        </span>
-    `;
-
-    timeSlots.appendChild(legend);
-
-    // Session groups
-
-    const groups = [
-        {
-            title: "Sesi pagi",
-            start: 9 * 60,
-            end: 12 * 60
-        },
-        {
-            title: "Sesi tengah hari",
-            start: 12 * 60,
-            end: 13 * 60,
-            className: "midday"
-        },
-        {
-            title: "Sesi petang",
-            start: 13 * 60,
-            end: 18 * 60
-        },
-        {
-            title: "Sesi malam",
-            start: 20 * 60,
-            end: 23 * 60 + 30
-        }
-    ];
-
-    groups.forEach((group, index) => {
-
-        // Studio break notice
-
-        if (index === 3) {
-
-            const breakBox =
-                document.createElement("div");
-
-            breakBox.className = "slot-break";
-
-            breakBox.innerHTML = `
-                <strong>Waktu rehat studio</strong>
-                <span>
-                    6:00 petang – 8:00 malam
-                </span>
-            `;
-
-            timeSlots.appendChild(breakBox);
-        }
-
-        const section =
-            document.createElement("div");
-
-        const heading =
-            document.createElement("div");
-
-        heading.className = "slot-group-title";
-        heading.textContent = group.title;
-
-        section.appendChild(heading);
-
-        const grid = document.createElement("div");
-
-        grid.className = "slot-grid";
-
-        if (group.className) {
-            grid.classList.add(group.className);
-        }
-
-        // Create slot buttons
-
-        for (
-            let minutes = group.start;
-            minutes + settings.slotInterval <= group.end;
-            minutes += settings.slotInterval
-        ) {
-
-            const button =
-                document.createElement("button");
-
-            button.type = "button";
-            button.className = "slot-button";
-
-            button.textContent = formatTime(minutes);
-            button.dataset.time = formatTimeValue(minutes);
-          if (bookedTimes.has(button.dataset.time)) {
-    button.disabled = true;
-    button.classList.add("booked");
-    button.title = "Slot telah ditempah";
+if (error || !Array.isArray(available) || !available.length) {
+    timeSlots.textContent = error ? "Gagal menyemak slot. Cuba semula." : "Tiada slot tersedia atau tempahan belum dibuka.";
+    updateSummary(); return;
 }
-
-            button.setAttribute("aria-pressed", "false");
-
-            button.addEventListener("click", () => {
-
-                timeSlots.querySelectorAll(".slot-button")
-                    .forEach(slot => {
-                        slot.classList.remove("active");
-                        slot.setAttribute(
-                            "aria-pressed", "false"
-                        );
-                    });
-
-                button.classList.add("active");
-
-                button.setAttribute(
-                    "aria-pressed", "true"
-                );
-
-               time.value = button.dataset.time;
-
-// Kosongkan pilihan slot kedua jika masa sama
-if (extraSlotTime === time.value) {
-  extraSlotTime = "";
-
-  extraTimeSlots.querySelectorAll(".slot-button")
-    .forEach(slot => {
-      slot.classList.remove("active");
-      slot.setAttribute("aria-pressed", "false");
-    });
+const grid = document.createElement("div"); grid.className = "slot-grid";
+for (const value of [...new Set(available.map(x => String(x.slot_time).slice(0,5)))].sort()) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) continue;
+    const button = document.createElement("button");
+    button.type = "button"; button.className = "slot-button";
+    button.dataset.time = value; button.textContent = value;
+    button.setAttribute("aria-pressed", "false");
+    button.onclick = () => {
+        grid.querySelectorAll("button").forEach(b => {b.classList.toggle("active", b === button); b.setAttribute("aria-pressed", String(b === button));});
+        time.value = value;
+        if (hasExtraSlot) generateExtraTimeSlots();
+        updateSummary();
+    };
+    grid.appendChild(button);
 }
-
-updateSummary();
-            });
-
-            grid.appendChild(button);
-        }
-
-        section.appendChild(grid);
-        timeSlots.appendChild(section);
-    });
-
+timeSlots.appendChild(grid);
     const note = document.createElement("p");
 
     note.className = "booking-note";
@@ -706,8 +559,7 @@ function validateCustomerForm() {
     const phone =
         phoneInput.value.replace(/[\s-]/g, "");
 
-    const validPhone =
-        /^\+?[0-9]{8,15}$/.test(phone);
+    const validPhone = /^01\d{8,9}$/.test(phone.replace(/^\+?60/, "0"));
 
     const validEmail =
         emailInput.value.trim() !== "" &&
@@ -771,9 +623,11 @@ paymentBtn.addEventListener("click", () => {
         continueBookingBtn.disabled) return;
 
     updatePaymentSummary();
+    document.getElementById("voucher-message").textContent = "";
 
     customerStep.hidden = true;
     paymentStep.hidden = false;
+    initTurnstile();
 
     paymentStep.scrollIntoView({
         behavior: "smooth",
@@ -814,7 +668,7 @@ closeTermsBtn.addEventListener("click", () => {
 });
 
 function updateDepositButton() {
-    payDepositBtn.disabled = !agreeTerms.checked;
+    payDepositBtn.disabled = !agreeTerms.checked || !securityToken || submitting;
 }
 
 agreeTerms.addEventListener("change", updateDepositButton);
@@ -824,93 +678,53 @@ backToCustomerBtn.addEventListener("click", () => {
     updateDepositButton();
 });
 
-updateDepositButton();
-// Booking confirmation simulation
-
-const confirmationStep =
-    document.getElementById("confirmation-step");
-
-const finishBookingBtn =
-    document.getElementById("finish-booking");
-
-payDepositBtn.addEventListener("click", () => {
-
-    validateCustomerForm();
-    updateContinueButton();
-
-    if (!agreeTerms.checked ||
-        paymentBtn.disabled ||
-        continueBookingBtn.disabled) return;
-
-    updateSummary();
-    updatePaymentSummary();
-
-    const reference =
-        "DEMO-" + Date.now().toString().slice(-8);
-
-    document.getElementById("confirmation-ref")
-        .textContent = reference;
-
-    document.getElementById("confirmation-name")
-        .textContent = nameInput.value.trim();
-
-    document.getElementById("confirmation-deco")
-        .textContent = deco.value;
-
-    document.getElementById("confirmation-date")
-        .textContent = summaryDate.textContent;
-
-    document.getElementById("confirmation-time")
-        .textContent = summaryTime.textContent;
-
-    document.getElementById("confirmation-pax")
-        .textContent = pax.value + " orang";
-
-    const extraRow =
-        document.getElementById("confirmation-extra-row");
-
-    const extraTime =
-        document.getElementById("confirmation-extra-time");
-
-    extraRow.hidden = !(hasExtraSlot && extraSlotTime);
-
-    if (hasExtraSlot && extraSlotTime) {
-
-        const [hours, minutes] =
-            extraSlotTime.split(":").map(Number);
-
-        const start = hours * 60 + minutes;
-
-        extraTime.textContent =
-            formatTime(start) + " – " +
-            formatTime(start + settings.sessionDuration);
-
-    } else {
-        extraTime.textContent = "-";
-    }
-
-    document.getElementById("confirmation-total")
-        .textContent =
-        document.getElementById("payment-total").textContent;
-
-    document.getElementById("confirmation-deposit")
-        .textContent =
-        document.getElementById("payment-deposit").textContent;
-
-    document.getElementById("confirmation-balance")
-        .textContent =
-        document.getElementById("payment-balance").textContent;
-
-    paymentStep.hidden = true;
-    confirmationStep.hidden = false;
-
-    confirmationStep.scrollIntoView({
-        behavior: "smooth",
-        block: "start"
+let securityToken = "", submitting = false, widgetId = null;
+let lastPayload = "", requestKey = "";
+const checkoutMessage = document.getElementById("checkout-message");
+function initTurnstile() {
+    if (widgetId !== null) return;
+    if (!window.turnstile) { checkoutMessage.textContent = "Pengesahan sedang dimuatkan. Sila cuba semula jika tidak muncul."; setTimeout(() => { if (!paymentStep.hidden && window.turnstile) initTurnstile(); }, 1500); return; }
+    widgetId = window.turnstile.render("#turnstile-widget", {
+        sitekey: "0x4AAAAAAGdlSQzwEhPiJvlj", action: "booking",
+        callback: token => {securityToken = token; updateDepositButton();},
+        "expired-callback": () => {securityToken = ""; updateDepositButton();},
+        "error-callback": () => {securityToken = ""; updateDepositButton();}
     });
-
-});
-
-finishBookingBtn.addEventListener("click", () => {
-    window.location.reload();
+}
+updateDepositButton();
+// Voucher preview only; server determines final price.
+document.getElementById("check-voucher").onclick = async () => {
+    const message = document.getElementById("voucher-message");
+    const code = document.getElementById("voucher-code").value.trim().toUpperCase();
+    if (!code) {message.textContent = "Tiada voucher dipilih."; return;}
+    calculatePrice();
+    const subtotal = Number(totalPrice.textContent.replace(/[^0-9.]/g, ""));
+    message.textContent = "Sedang menyemak...";
+    try {
+        const {data,error} = await supabaseClient.rpc("validate_voucher", {p_code:code,p_subtotal:subtotal});
+        message.textContent = !error && data?.valid === true ? "Voucher sah untuk anggaran ini. Diskaun: " + formatMoney(Number(data.discount_amount)) + ". Jumlah akhir disahkan server." : "Voucher belum dapat disahkan.";
+    } catch {message.textContent = "Semakan voucher terganggu.";}
+};
+payDepositBtn.addEventListener("click", async () => {
+    validateCustomerForm(); updateContinueButton();
+    if (submitting || !securityToken || !agreeTerms.checked || paymentBtn.disabled || continueBookingBtn.disabled) return;
+    const slots = [time.value, ...(hasExtraSlot ? [extraSlotTime] : [])].map(t => ({deco:deco.value.toLowerCase(),booking_date:date.value,slot_time:t,pax:Number(pax.value)}));
+    const payload = {customer_name:nameInput.value.trim(),phone:phoneInput.value,email:emailInput.value.trim(),notes:document.getElementById("customer-note").value,voucher_code:document.getElementById("voucher-code").value.trim().toUpperCase(),terms_accepted:true,slots};
+    const serialized = JSON.stringify(payload);
+    if (lastPayload !== serialized) {requestKey = crypto.randomUUID(); lastPayload = serialized;}
+    submitting = true; updateDepositButton(); backToCustomerBtn.disabled = true;
+    checkoutMessage.textContent = "Sedang menyediakan pembayaran. Jangan tutup halaman.";
+    try {
+        const response = await fetch(SUPABASE_URL + "/functions/v1/customer-create-booking", {method:"POST",headers:{"Content-Type":"application/json",apikey:SUPABASE_KEY},body:JSON.stringify({...payload,idempotency_key:requestKey,turnstile_token:securityToken}),signal:AbortSignal.timeout(45000)});
+        const result = await response.json();
+        if (!response.ok || result.success !== true) {checkoutMessage.textContent = (result.message || "Tempahan tidak dapat diproses.") + (result.retry_same_request ? " Cuba semula tanpa mengubah maklumat." : ""); return;}
+        const checkout = new URL(result.checkout_url);
+        if (checkout.protocol !== "https:") throw new Error("Invalid checkout");
+        for (const [id,amount] of [["payment-total",result.total_amount],["payment-deposit",result.deposit_amount],["payment-balance",result.balance_after_deposit]]) {
+            if (amount != null && Number.isFinite(Number(amount))) document.getElementById(id).textContent = formatMoney(Number(amount));
+        }
+        checkoutMessage.textContent = "Tempahan belum disahkan. Teruskan pembayaran FPX di CHIP.";
+        const link = document.createElement("a"); link.href = checkout.href; link.className = "primary-button"; link.textContent = "Teruskan ke CHIP"; checkoutMessage.append(document.createElement("br"),link);
+    } catch {checkoutMessage.textContent = "Sambungan terganggu. Cuba semula tanpa mengubah maklumat.";}
+    finally {submitting = false; securityToken = ""; backToCustomerBtn.disabled = false; if (widgetId !== null) window.turnstile.reset(widgetId); updateDepositButton();}
 });

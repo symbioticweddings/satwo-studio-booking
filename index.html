@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#f5f1e9">
     <title>SA'TWO STUDIO | Koleksi Raya 2027</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 
@@ -348,7 +348,13 @@ class="primary-button" disabled>
         <p>Sila semak jumlah bayaran anda sebelum
         meneruskan pembayaran.</p>
 
-        <div class="payment-summary">
+        <div class="form-group">
+<label for="voucher-code">Kod voucher (pilihan)</label>
+<input id="voucher-code" maxlength="64" autocomplete="off">
+<button type="button" class="secondary-button" id="check-voucher">Semak voucher</button>
+<p id="voucher-message" role="status"></p>
+</div>
+<div class="payment-summary">
 
             <div class="summary-row">
                 <span>Jumlah slot</span>
@@ -404,6 +410,9 @@ class="primary-button" disabled>
             Kembali
         </button>
 
+        <div id="turnstile-widget"></div>
+        <p id="checkout-message" role="status" aria-live="polite"></p>
+        <p class="payment-note">Mod ujian. FPX sahaja. Tempoh pembayaran 15 minit. Jumlah muktamad disahkan oleh server.</p>
         <button type="button"
             id="pay-deposit"
             class="primary-button"
@@ -457,92 +466,6 @@ class="primary-button" disabled>
     </button>
 
 </dialog>
-    <section id="confirmation-step" hidden>
-
-    <div class="customer-card confirmation-card">
-
-        <div class="confirmation-icon">✓</div>
-
-        <span class="eyebrow">
-            LANGKAH 4 DARIPADA 4
-        </span>
-
-        <h2>Simulasi Tempahan Selesai</h2>
-
-        <p>
-            Terima kasih kerana memilih sa'two studio.
-            Kami tidak sabar untuk merakam kenangan Raya anda.
-        </p>
-
-        <div class="confirmation-reference">
-            <span>Nombor rujukan percubaan</span>
-            <strong id="confirmation-ref">DEMO-0000</strong>
-        </div>
-
-        <div class="payment-summary">
-
-            <div class="summary-row">
-                <span>Nama pelanggan</span>
-                <strong id="confirmation-name">-</strong>
-            </div>
-
-            <div class="summary-row">
-                <span>Dekorasi</span>
-                <strong id="confirmation-deco">-</strong>
-            </div>
-
-            <div class="summary-row">
-                <span>Tarikh</span>
-                <strong id="confirmation-date">-</strong>
-            </div>
-
-            <div class="summary-row">
-                <span>Slot pertama</span>
-                <strong id="confirmation-time">-</strong>
-            </div>
-
-            <div class="summary-row" id="confirmation-extra-row" hidden>
-                <span>Slot kedua</span>
-                <strong id="confirmation-extra-time">-</strong>
-            </div>
-
-            <div class="summary-row">
-                <span>Jumlah orang</span>
-                <strong id="confirmation-pax">-</strong>
-            </div>
-
-            <div class="summary-row">
-                <span>Jumlah tempahan</span>
-                <strong id="confirmation-total">RM0.00</strong>
-            </div>
-
-            <div class="summary-row">
-                <span>Deposit (simulasi)</span>
-                <strong id="confirmation-deposit">RM0.00</strong>
-            </div>
-
-            <div class="summary-row payment-deposit">
-                <span>Baki bayaran</span>
-                <strong id="confirmation-balance">RM0.00</strong>
-            </div>
-
-        </div>
-
-        <p class="payment-note">
-            Ini adalah paparan percubaan sahaja.
-            Tiada pembayaran sebenar diterima dan
-            tiada slot ditempah.
-        </p>
-
-        <button type="button"
-                id="finish-booking"
-                class="primary-button">
-            Kembali ke Laman Utama
-        </button>
-
-    </div>
-
-</section>
 </main>
 
 <footer>
@@ -551,7 +474,8 @@ class="primary-button" disabled>
     <span>© 2027 sa'two studio. Hak cipta terpelihara.</span>
 </footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="script.js?v=2" defer></script>
+<script src="script.js?v=3" defer></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
 
 </body>
 </html>

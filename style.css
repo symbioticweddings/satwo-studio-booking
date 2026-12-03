@@ -1161,3 +1161,7 @@ footer span {
         font-size: 13px;
     }
 }
+
+#turnstile-widget { margin: 16px 0; max-width: 100%; }
+#checkout-message, #voucher-message { overflow-wrap: anywhere; margin: 12px 0; font-size: 14px; }
+#checkout-message a { display: block; margin-top: 12px; text-align: center; }
