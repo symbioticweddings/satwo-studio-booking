@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 const db=createClient('https://llqzgseaxhrgpihphhcq.supabase.co','sb_publishable_gzfwRj5_LJn7PPUCCQsmLw_4z7tymZt',{auth:{persistSession:true,storageKey:"satwo-admin-session",autoRefreshToken:true,detectSessionInUrl:false}});
 const $=id=>document.getElementById(id);let factorId=null,busy=false;
-function show(id){document.body.classList.toggle('dashboard',id==='ready');if(id==='ready'){navigate(0);$('logoutSlot').append($('logout'));}else{clearOverview();clearBookings();document.querySelector('main').insertBefore($('logout'),document.querySelector('footer'));}for(const x of ['login','mfa','ready'])$(x).hidden=x!==id;$('logout').hidden=id==='login';$('qr').hidden=true;$('otp').value='';}
+function show(id){$('sessionLoading').hidden=true;document.body.classList.toggle('dashboard',id==='ready');if(id==='ready'){navigate(0);$('logoutSlot').append($('logout'));}else{clearOverview();clearBookings();document.querySelector('main').insertBefore($('logout'),document.querySelector('footer'));}for(const x of ['login','mfa','ready'])$(x).hidden=x!==id;$('logout').hidden=id==='login';$('qr').hidden=true;$('otp').value='';}
 function message(s){$('message').textContent=s;}
 async function access(){const {data,error}=await db.rpc('get_studio_admin_access');if(error||data?.authorized!==true)throw Error('Akses admin tidak dibenarkan.');return data;}
 async function reset(){await db.auth.signOut({scope:'local'});factorId=null;$('qr').removeAttribute('src');$('password').value='';show('login');}
@@ -71,11 +71,11 @@ async function refreshData(){
 refreshButton.addEventListener('click',refreshData);
 setInterval(refreshData,60000);
 run(async()=>{
- const {data,error}=await db.auth.getSession();
- if(error){message('Sesi tidak dapat dipulihkan. Sila log masuk semula.');return;}
- if(!data.session)return;
- // Validate the restored session on the server before showing any admin data.
  try {
+ const {data,error}=await db.auth.getSession();
+ if(error){show('login');message('Sesi tidak dapat dipulihkan. Sila log masuk semula.');return;}
+ if(!data.session){show('login');return;}
+ // Validate the restored session on the server before showing any admin data.
   const {data: userData,error: userError}=await db.auth.getUser();
   if(userError||!userData.user)throw Error('Sesi tidak dapat disahkan. Cuba reload semula atau log masuk semula.');
   const {data: aal,error: aalError}=await db.auth.mfa.getAuthenticatorAssuranceLevel();
