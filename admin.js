@@ -134,6 +134,10 @@ async function loadPayments(){
  se('p','Ringkasan keseluruhan · termasuk transaksi ujian · jumlah kasar sebelum caj dan refund. Deposit pembatalan termasuk dalam jumlah diterima.',root,'payment-note');
  const cards=se('div','',root,'payment-metrics');
  const info=se('p','Memuatkan ringkasan…',root,'payment-note');info.setAttribute('role','status');
+ const toolbar=se('div','',root,'payment-tools');
+ const reviewBox=se('section','',root,'payment-review');reviewBox.hidden=true;
+ const reviewBtn=sb('Semakan pembayaran',toolbar,()=>run(async()=>{if(!reviewBox.hidden){reviewBox.hidden=true;reviewBox.replaceChildren();return;}reviewBox.hidden=false;await fetchReviews();}));
+ sb('Export CSV',toolbar,()=>run(exportPayments));
  const form=se('form','',root,'payment-filters');
  const input=(label,type)=>{const x=se('input','',se('label',label,form));x.type=type;return x;};
  const search=input('Carian','search');search.maxLength=100;search.placeholder='Nama / no. tempahan';
@@ -156,6 +160,25 @@ async function loadPayments(){
  if(error||!data?.success){status.textContent='Gagal memuatkan transaksi. Cuba semula.';return;}
  current=Number(data.page);total=Number(data.total_pages);status.textContent=`${data.total_records} transaksi · Halaman ${current} / ${total}`;
  table(list,['No. tempahan','Pelanggan','Tarikh bayaran','Jenis','Kaedah','Jumlah','Status tempahan','Rujukan transaksi'],(data.payments||[]).map(p=>[p.booking_ref,p.customer_name,new Date(p.created_at).toLocaleString('ms-MY',{timeZone:'Asia/Kuala_Lumpur'}),p.payment_type==='deposit'?'Deposit':'Baki',({fpx:'FPX',cash:'Tunai',qr:'QR',bank_transfer:'Pindahan bank'})[p.payment_method]||p.payment_method,money(p.amount),statusLabel(p.booking_status),p.transaction_reference||'—']));
+ }
+ async function fetchReviews(){
+ reviewBox.replaceChildren();se('h3','Semakan pembayaran',reviewBox);const feedback=se('p','Memuatkan…',reviewBox,'payment-note');
+ const {data,error}=await db.rpc('admin_payment_reviews');if(!active())return;
+ if(error||!data?.success){feedback.textContent='Semakan gagal. Tutup dan buka semula.';return;}
+ feedback.textContent='Maksimum 200 rekod setiap kategori. Refund sebenar mesti dibuat dan disahkan di CHIP.';
+ const labels={pending_review:'Menunggu semakan',refund_pending:'Menunggu refund',refunded:'Refund selesai',rescheduled:'Dijadualkan semula',resolved:'Selesai'};
+ se('h4','Late payment',reviewBox);if(!data.late_payments?.length)se('p','Tiada rekod late payment.',reviewBox);
+ for(const r of data.late_payments||[]){const card=se('div','',reviewBox,'review-record');se('strong',`${r.booking_ref} · ${r.customer_name} · ${money(r.amount)}`,card);se('p',`${labels[r.status]||r.status} · ${r.is_test?'TEST':'LIVE'} · ${new Date(r.detected_at).toLocaleString('ms-MY',{timeZone:'Asia/Kuala_Lumpur'})}`,card);se('p','CHIP: '+r.chip_purchase_id,card);if(r.resolution_reference)se('p','Rujukan: '+r.resolution_reference,card);if(r.admin_notes)se('p','Nota: '+r.admin_notes,card);
+ if($('role').textContent==='Role: owner'&&['pending_review','refund_pending'].includes(r.status)){const f=se('form','',card,'review-form');const ref=se('input','',se('label','Rujukan refund',f));ref.maxLength=200;ref.value=r.resolution_reference||'';const notes=se('input','',se('label','Catatan',f));notes.maxLength=1000;notes.value=r.admin_notes||'';const done=r.status==='refund_pending';ref.required=done;const btn=se('button',done?'Tandakan refund selesai':'Tandakan menunggu refund',f);btn.type='submit';f.onsubmit=e=>{e.preventDefault();if(busy||!active())return;if(done&&!ref.value.trim()){ref.focus();return;}if(!confirm(done?'Sahkan refund sebenar telah berjaya di CHIP?':'Tandakan kes menunggu refund?'))return;run(async()=>{const {data,error}=await db.rpc('admin_update_late_payment',{p_late_payment_id:r.id,p_status:done?'refunded':'refund_pending',p_reference:ref.value.trim()||null,p_notes:notes.value.trim()||null});if(error||!data?.success){feedback.textContent='Status gagal dikemas kini. Semak rekod sebelum cuba lagi.';return;}await fetchReviews();});};}}
+ se('h4','Cubaan bayaran perlu semakan',reviewBox);const attempts=se('div','',reviewBox,'tableScroll');table(attempts,['Tempahan','Pelanggan','Jumlah','Mod','CHIP','Status'],(data.payment_attempts||[]).map(r=>[r.booking_ref,r.customer_name,money(r.amount),r.is_test?'TEST':'LIVE',r.chip_purchase_id,r.status]));
+ }
+ async function exportPayments(){
+ if(!active()||!applied){status.textContent='Jalankan carian dahulu.';return;}const filters={...applied};const rows=[];let pages=1,expected=null;const ids=new Set();status.textContent='Menyediakan CSV…';
+ try{for(let i=1;i<=pages;i++){const {data,error}=await db.rpc('admin_list_payments',{...filters,p_page:i,p_page_size:100});if(!active())return;if(error||!data?.success)throw Error('Export gagal.');if(i===1){pages=Number(data.total_pages);expected=Number(data.total_records);if(pages>100)throw Error('Terlalu banyak rekod. Kecilkan julat tarikh.');}if(Number(data.total_records)!==expected)throw Error('Rekod berubah semasa export. Cuba semula.');for(const r of data.payments||[]){if(ids.has(r.payment_id))throw Error('Rekod berubah semasa export. Cuba semula.');ids.add(r.payment_id);rows.push(r);}}if(rows.length!==expected)throw Error('Rekod berubah semasa export. Cuba semula.');
+ const cell=v=>{let x=String(v??'');if(/^[\s\u0000-\u001f]*[=+@-]/.test(x)||/^[\t\r\n]/.test(x))x="'"+x;return '"'+x.replaceAll('"','""')+'"';};
+ const lines=[['No. tempahan','Pelanggan','Tarikh Malaysia','Jenis','Kaedah','Jumlah RM','Status tempahan','Rujukan transaksi'],...rows.map(r=>[r.booking_ref,r.customer_name,new Date(r.created_at).toLocaleString('ms-MY',{timeZone:'Asia/Kuala_Lumpur'}),r.payment_type,r.payment_method,Number(r.amount).toFixed(2),r.booking_status,r.transaction_reference])];
+ const url=URL.createObjectURL(new Blob(['\ufeff'+lines.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='satwo-transaksi-termasuk-ujian.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent=`CSV disediakan: ${rows.length} transaksi. Termasuk data ujian.`;
+ }catch(e){status.textContent=e.message||'Export gagal.';}
  }
  form.onsubmit=e=>{e.preventDefault();run(()=>fetchRows(1));};
  const {data,error}=await db.rpc('admin_payment_summary');if(!active())return;
