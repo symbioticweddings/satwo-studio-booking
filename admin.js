@@ -33,7 +33,7 @@ function detail(b){const el=$('bookingDetail');el.replaceChildren();
 const add=(tag,text,parent=el,cls='')=>{const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e;};
 const top=add('div','',el,'detail-top');const h=add('h2','Butiran '+shortRef(b.booking_ref),top);h.id='detailTitle';const close=add('button','Tutup',top,'secondary');close.type='button';close.onclick=()=>el.close();top.append(badgeStatus(b.status));
 const section=(title,items)=>{const box=add('section','',el,'detail-section');add('h3',title,box);for(const [k,v] of items){const row=add('div','',box,'detail-row');add('span',k,row);add('strong',String(v??'—'),row);}return box;};
-section('Maklumat pelanggan',[['No. penuh',b.booking_ref],['Nama',b.customer_name],['Telefon',b.phone],['E-mel',b.email],['Nota',b.notes]]);
+section('Maklumat pelanggan',[['No. penuh',b.booking_ref],['Booking ID',b.id],['Nama',b.customer_name],['Telefon',b.phone],['E-mel',b.email],['Nota',b.notes]]);
 b.slots.forEach((s,i)=>section('Slot '+(i+1),[['Tarikh',dateLabel(s.date)],['Masa',timeLabel(s.time)],['Dekorasi',decoLabel(s.deco)],['Pax',s.pax+' orang'],['Status',statusLabel(s.status)]]));
 section('Ringkasan pembayaran',[['Jumlah tempahan',money(b.total_amount)],['Deposit diperlukan',money(b.deposit_amount)],['Jumlah dibayar',money(b.amount_paid)],[['cancelled','expired'].includes(b.status)?'Baki rekod (bukan tuntutan)':'Baki di studio',money(b.balance_amount)]]);
 const actions=add('section','',el,'detail-section');
@@ -47,7 +47,7 @@ if(b.status==='confirmed'){b.slots.forEach((slot,i)=>{if(slot.status!=='confirme
 
 if(b.cancellation_reason) section('Pembatalan',[['Sebab',b.cancellation_reason],['Nota',b.cancellation_notes]]);
 if(b.archived_at) add('p','Tempahan diarkibkan.',actions);
-const hist=add('button','Sejarah reschedule',actions,'secondary');hist.type='button';hist.onclick=async()=>{hist.disabled=true;try{const {data,error}=await db.rpc('admin_reschedule_history',{p_booking_id:b.id});if(error)throw error;const box=add('div','',actions);if(!data.length)add('p','Tiada sejarah.',box);for(const h of data){add('p',new Date(h.created_at).toLocaleString('ms-MY',{timeZone:'Asia/Kuala_Lumpur'})+' · '+h.reason+' · '+money(h.previous_total)+' → '+money(h.new_total)+' · Admin: '+h.changed_by,box);for(const [label,slots] of [['Asal',h.previous_slots],['Baharu',h.new_slots]])add('p',label+': '+slots.map(s=>dateLabel(s.booking_date)+' '+timeLabel(s.slot_time)+' '+decoLabel(s.deco)+' '+s.pax+' pax').join(' / '),box);}}catch(e){feedback.textContent=e.message||'Sejarah gagal dimuatkan.';hist.disabled=false;}};
+const hist=add('button','Sejarah reschedule',actions,'secondary');hist.type='button';hist.onclick=async()=>{hist.disabled=true;try{const {data,error}=await db.rpc('admin_reschedule_history',{p_booking_id:b.id});if(error)throw error;const box=add('div','',hist.parentElement,'history-results');if(!data.length)add('p','Tiada sejarah.',box);for(const h of data){add('p',new Date(h.created_at).toLocaleString('ms-MY',{timeZone:'Asia/Kuala_Lumpur'})+' · '+h.reason+' · '+money(h.previous_total)+' → '+money(h.new_total)+' · Admin: '+h.changed_by,box);for(const [label,slots] of [['Asal',h.previous_slots],['Baharu',h.new_slots]])add('p',label+': '+slots.map(s=>dateLabel(s.booking_date)+' '+timeLabel(s.slot_time)+' '+decoLabel(s.deco)+' '+s.pax+' pax').join(' / '),box);}}catch(e){feedback.textContent=e.message||'Sejarah gagal dimuatkan.';hist.disabled=false;}};
 if(!b.archived_at&&['pending','confirmed'].includes(b.status)){const f=add('form','',actions,'payment-action');const reason=add('select','',f);for(const [v,t] of [['client_cancel','Client Cancel'],['mia','MIA'],['no_show','No Show'],['other','Lain-lain']]){const o=add('option',t,reason);o.value=v;}const notes=add('input','',f);notes.placeholder='Nota pembatalan';notes.maxLength=500;const btn=add('button','Batalkan tempahan',f);btn.type='submit';f.onsubmit=e=>{e.preventDefault();if(confirm('Batalkan tempahan? Deposit tidak dipulangkan.'))perform('admin_cancel_booking',{p_booking_id:b.id,p_reason:reason.value,p_notes:notes.value});};}
 if(!b.archived_at&&['cancelled','expired'].includes(b.status)&&$('role').textContent==='Role: owner'){const btn=add('button','Delete / Archive',actions,'secondary');btn.type='button';btn.onclick=()=>{if(confirm('Arkibkan tempahan? Rekod kewangan dikekalkan.'))perform('admin_archive_booking',{p_booking_id:b.id});};}
 if(!b.archived_at&&b.status==='confirmed'&&b.slots.every(s=>s.status==='confirmed')){
@@ -61,6 +61,26 @@ if(!b.archived_at&&b.status==='confirmed'&&b.slots.every(s=>s.status==='confirme
  f.onsubmit=e=>{e.preventDefault();const a=args();if(!preview||preview.signature!==JSON.stringify(a)){summary.textContent='Preview harga dahulu.';return;}if(confirm('Sahkan reschedule pada jumlah '+money(preview.total)+'?'))perform('admin_reschedule_booking',{...a,p_preview:false,p_expected_total:preview.total});};
 }
 
+// Compact action groups: move existing controls without replacing their handlers.
+const actionNodes=Array.from(actions.children).filter(x=>x!==feedback&&x.tagName!=='H3');
+const groups=add('div','',actions,'action-groups');
+const group=(title)=>{const d=add('details','',groups,'action-group');add('summary',title,d);return add('div','',d,'action-content');};
+let current=null;
+for(const node of actionNodes){
+ const label=node.tagName==='BUTTON'?node.textContent:'';
+ if(label==='Edit pelanggan'){current=group('Edit pelanggan');current.append(node);continue;}
+ if(label==='Reschedule tempahan'){current=group('Reschedule tempahan');current.append(node);continue;}
+ if(label==='Sejarah reschedule'){current=group('Sejarah reschedule');current.append(node);continue;}
+ if(label==='Delete / Archive'){current=group('Arkib tempahan');current.append(node);continue;}
+ if(label.startsWith('Selesai Slot')){if(!current||current.parentElement.querySelector('summary').textContent!=='Selesaikan sesi')current=group('Selesaikan sesi');current.append(node);continue;}
+ if(node.tagName==='FORM'&&node.querySelector('button[type="submit"]')?.textContent==='Rekod bayaran')current=group('Rekod pembayaran');
+ if(node.tagName==='FORM'&&node.querySelector('button[type="submit"]')?.textContent==='Batalkan tempahan')current=group('Pembatalan tempahan');
+ if(!current)current=group('Maklumat tambahan');current.append(node);
+}
+groups.addEventListener('toggle',e=>{if(e.target.tagName==='DETAILS'&&e.target.open&&!actionBusy){for(const d of groups.querySelectorAll('details'))if(d!==e.target)d.open=false;}},true);
+// Remove redundant toggle buttons: the accordion itself opens the form.
+for(const d of groups.querySelectorAll('details')){const content=d.querySelector('.action-content');const first=content.firstElementChild;if(first?.tagName==='BUTTON'&&['Edit pelanggan','Reschedule tempahan'].includes(first.textContent)&&first.nextElementSibling?.tagName==='FORM'){first.nextElementSibling.hidden=false;first.remove();}}
+// Keep history results inside their own group.
 const phone=String(b.phone??'').replace(/[\s()+-]/g,'').replace(/^0/,'60');if(/^601\d{8,9}$/.test(phone)){const link=add('a','Hubungi melalui WhatsApp',el,'whatsapp-link');link.href='https://wa.me/'+phone;link.target='_blank';link.rel='noopener noreferrer';}el.hidden=false;el.showModal();close.focus();}
 $('bookingDetail').addEventListener('close',()=>{$('bookingDetail').hidden=true;$('bookingDetail').replaceChildren();});
 $('resetFilters').addEventListener('click',()=>{$('filters').reset();run(()=>loadBookings(0));});
