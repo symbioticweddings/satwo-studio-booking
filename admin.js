@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 const db=createClient('https://llqzgseaxhrgpihphhcq.supabase.co','sb_publishable_gzfwRj5_LJn7PPUCCQsmLw_4z7tymZt',{auth:{persistSession:true,storageKey:"satwo-admin-session",autoRefreshToken:true,detectSessionInUrl:false}});
 const $=id=>document.getElementById(id);let factorId=null,busy=false;
-function show(id){$('sessionLoading').hidden=true;document.body.classList.toggle('dashboard',id==='ready');if(id==='ready'){navigate(0);$('logoutSlot').append($('logout'));}else{clearOverview();clearBookings();document.querySelector('main').insertBefore($('logout'),document.querySelector('footer'));}for(const x of ['login','mfa','ready'])$(x).hidden=x!==id;$('logout').hidden=id==='login';$('qr').hidden=true;$('otp').value='';}
+function show(id){$('sessionLoading').hidden=true;document.body.classList.toggle('dashboard',id==='ready');if(id==='ready'){navigate(0);$('logoutSlot').append($('logout'));}else{clearOverview();clearBookings();clearSchedule();document.querySelector('main').insertBefore($('logout'),document.querySelector('footer'));}for(const x of ['login','mfa','ready'])$(x).hidden=x!==id;$('logout').hidden=id==='login';$('qr').hidden=true;$('otp').value='';}
 function message(s){$('message').textContent=s;}
 async function access(){const {data,error}=await db.rpc('get_studio_admin_access');if(error||data?.authorized!==true)throw Error('Akses admin tidak dibenarkan.');return data;}
 async function reset(){await db.auth.signOut({scope:'local'});factorId=null;$('qr').removeAttribute('src');$('password').value='';show('login');}
@@ -13,8 +13,8 @@ $('logout').addEventListener('click',()=>run(async()=>{await reset();}));
 db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){factorId=null;$('qr').removeAttribute('src');show('login');}});
 
 const pages=['Dashboard','Tempahan','Jadual & Slot','Pembayaran','Shooter & Staff','Tempahan Frame','Voucher & Promosi','Laporan','Tetapan Studio'];
-function navigate(i){$('pageTitle').textContent=i===0?'Selamat datang, Admin':pages[i];$('moduleTitle').textContent=pages[i];$('overview').hidden=i!==0;$('module').hidden=i<2;$('bookingsPanel').hidden=i!==1;if(i!==1)clearBookings();document.querySelectorAll('.nav').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.page)===i)));}
-document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>run(async()=>{try{const a=await access();if(a.mfa_verified!==true)throw Error('MFA diperlukan.');navigate(Number(b.dataset.page));if(Number(b.dataset.page)===0)await loadOverview();if(Number(b.dataset.page)===1)await loadBookings(0);}catch(e){await reset();throw e;}})));
+function navigate(i){$('pageTitle').textContent=i===0?'Selamat datang, Admin':pages[i];$('moduleTitle').textContent=pages[i];$('overview').hidden=i!==0;$('module').hidden=i<3;$('schedulePanel').hidden=i!==2;if(i!==2)clearSchedule();$('bookingsPanel').hidden=i!==1;if(i!==1)clearBookings();document.querySelectorAll('.nav').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.page)===i)));}
+document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>run(async()=>{try{const a=await access();if(a.mfa_verified!==true)throw Error('MFA diperlukan.');navigate(Number(b.dataset.page));if(Number(b.dataset.page)===0)await loadOverview();if(Number(b.dataset.page)===1)await loadBookings(0);if(Number(b.dataset.page)===2)await loadSchedule();}catch(e){await reset();throw e;}})));
 
 const money=v=>new Intl.NumberFormat('ms-MY',{style:'currency',currency:'MYR'}).format(Number(v));
 function clearOverview(){document.querySelectorAll('.metrics strong').forEach(e=>e.textContent='—');document.querySelectorAll('#overview .empty').forEach(e=>e.textContent='Belum dimuatkan.');document.querySelectorAll('.metrics small').forEach(e=>e.textContent='Belum dimuatkan');$('bookingStatus').textContent='Public booking: belum disemak';$('loadStatus').textContent='Belum dimuatkan';}
@@ -95,6 +95,37 @@ $('filters').addEventListener('submit',e=>{e.preventDefault();run(()=>loadBookin
 document.querySelectorAll('[data-jump]').forEach(b=>b.addEventListener('click',()=>document.querySelector('.nav[data-page="'+b.dataset.jump+'"]').click()));
 
 
+// Schedule management: authenticated RPCs only.
+let scheduleDate=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+let scheduleSeq=0;
+function clearSchedule(){scheduleSeq++;$('schedulePanel').replaceChildren();}
+function se(tag,text,parent,cls=''){const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e;}
+function sb(text,parent,fn,cls='secondary'){const b=se('button',text,parent,cls);b.type='button';b.onclick=fn;return b;}
+async function loadSchedule(){
+ const seq=++scheduleSeq,root=$('schedulePanel');root.replaceChildren();
+ const toolbar=se('div','',root,'schedule-toolbar');
+ const date=se('input','',toolbar);date.type='date';date.setAttribute('aria-label','Tarikh jadual');date.value=scheduleDate;
+ const move=n=>{const d=new Date(date.value+'T12:00:00Z');if(!Number.isFinite(+d))return;d.setUTCDate(d.getUTCDate()+n);scheduleDate=d.toISOString().slice(0,10);run(loadSchedule);};
+ sb('‹ Sebelum',toolbar,()=>move(-1));sb('Seterusnya ›',toolbar,()=>move(1));sb('Refresh',toolbar,()=>{if(date.value){scheduleDate=date.value;run(loadSchedule);}});date.onchange=()=>{if(date.value){scheduleDate=date.value;run(loadSchedule);}};
+ const info=se('p','Memuatkan jadual…',root,'schedule-info');info.setAttribute('role','status');
+ const {data,error}=await db.rpc('admin_get_daily_schedule',{p_date:scheduleDate});
+ if(seq!==scheduleSeq||$('ready').hidden||root.hidden)return;
+ if(error||data?.success!==true){info.textContent=error?.message||'Jadual gagal dimuatkan.';return;}
+ info.textContent=dateLabel(data.date)+' · Public booking '+(data.booking_enabled?'BUKA':'TUTUP')+' · '+data.session_minutes+' min sesi + '+data.buffer_minutes+' min buffer';
+ const counts={total:0,booked:0,free:0,blocked:0,past:0};const metrics=se('div','',root,'schedule-metrics');const cols=se('div','',root,'schedule-columns');
+ async function mutate(name,args){if(busy)return;await run(async()=>{const {data,error}=await db.rpc(name,args);if(error||data?.success!==true){info.textContent=error?.message||'Perubahan gagal. Semak jadual sebelum cuba lagi.';return;}await loadSchedule();});}
+ for(const deco of ['klasik','minimal']){
+ const d=data.decorations?.[deco];if(!d)continue;const col=se('section','',cols,'schedule-column');se('h3',decoLabel(deco),col);
+ const settings=se('details','',col,'schedule-settings');se('summary','Tetapan jadual',settings);const form=se('form','',settings);const action=se('select','',se('label','Tindakan',form));for(const [v,t] of [['custom','Waktu khas'],['close','Tutup dekorasi'],['reset','Reset jadual asal']]){const o=se('option',t,action);o.value=v;}
+ const times=se('div','',form,'schedule-times');const fields={};for(const [key,label] of [['opening','Buka'],['closing','Tutup'],['break_start','Rehat mula'],['break_end','Rehat tamat']]){const input=se('input','',se('label',label,times));input.type='time';input.value=String(d[key==='opening'?'opening_time':key==='closing'?'closing_time':key]||'').slice(0,5);fields[key]=input;}
+ const reason=se('input','',se('label','Sebab (optional)',form));reason.maxLength=500;const sync=()=>{times.hidden=action.value!=='custom';fields.opening.required=fields.closing.required=!times.hidden;};action.onchange=sync;sync();const save=se('button','Simpan jadual',form);save.type='submit';form.onsubmit=e=>{e.preventDefault();if(!confirm('Sahkan perubahan jadual '+decoLabel(deco)+'?'))return;const custom=action.value==='custom';mutate('admin_set_schedule_override',{p_deco:deco,p_date:scheduleDate,p_action:action.value,p_opening:custom?fields.opening.value||null:null,p_closing:custom?fields.closing.value||null:null,p_break_start:custom?fields.break_start.value||null:null,p_break_end:custom?fields.break_end.value||null:null,p_reason:reason.value||null});};
+ if(d.is_closed)se('p','Ditutup'+(d.reason?' · '+d.reason:''),col,'schedule-closed');
+ const bookings=new Map((d.bookings||[]).map(b=>[String(b.slot_time).slice(0,5),b]));const blocks=new Map((d.blocked_slots||[]).map(b=>[String(b.slot_time).slice(0,5),b]));const slots=new Map((d.slots||[]).map(s=>[String(s.slot_time).slice(0,5),s]));for(const t of [...bookings.keys(),...blocks.keys()])if(!slots.has(t))slots.set(t,{slot_time:t,is_past:true,outside:true});
+ for(const [t,s] of [...slots].sort((a,b)=>a[0].localeCompare(b[0]))){const b=bookings.get(t),bl=blocks.get(t);const status=b?b.status:bl?'blocked':s.is_past?'past':'free';counts.total++;if(b)counts.booked++;else counts[status]++;const tile=se('div','',col,'schedule-slot schedule-'+status);se('strong',timeLabel(t),tile);se('span',b?statusLabel(b.status)+' · '+b.booking_ref+' · '+b.pax+' pax':bl?'Disekat':s.is_past?'Telah berlalu':'Kosong',tile);if(s.outside)se('small','Di luar jadual semasa',tile);if(b){se('span',b.customer_name||'',tile);sb('Lihat tempahan',tile,()=>run(async()=>{navigate(1);$('filters').reset();$('searchBooking').value=b.booking_ref;await loadBookings(0); }));}else if(bl||!s.is_past){if(bl?.reason)se('span',bl.reason,tile);sb(bl?'Buka sekatan':'Sekat slot',tile,()=>{let reason=null;if(!bl){reason=prompt('Sebab sekatan (optional):','');if(reason===null)return;}if(!confirm((bl?'Buka sekatan':'Sekat')+' '+decoLabel(deco)+' '+timeLabel(t)+'?'))return;mutate('admin_set_slot_block',{p_deco:deco,p_date:scheduleDate,p_time:t,p_block:!bl,p_reason:reason});});}}
+ }
+ for(const [k,t] of [['total','Jumlah slot'],['booked','Ditempah'],['free','Kosong'],['blocked','Disekat'],['past','Berlalu']]){const m=se('div','',metrics);se('span',t,m);se('strong',String(counts[k]),m);}
+}
+
 // Restore only a server-authorized, MFA-verified session.
 const refreshButton=document.createElement('button');
 refreshButton.type='button';refreshButton.className='secondary refresh-data';
@@ -104,10 +135,10 @@ const refreshStatus=document.createElement('p');refreshStatus.className='refresh
 $('pageTitle').parentElement.after(refreshStatus);
 async function refreshData(){
  if(busy||$('ready').hidden||$('bookingDetail').open||document.hidden)return;
- if($('overview').hidden&&$('bookingsPanel').hidden)return;
+ if($('overview').hidden&&$('bookingsPanel').hidden&&$('schedulePanel').hidden)return; if(!$('schedulePanel').hidden&&$('schedulePanel').querySelector('details[open]'))return;
  await run(async()=>{
   const a=await access();if(a.mfa_verified!==true){await reset();throw Error('Sila log masuk semula.');}
-  if(!$('overview').hidden)await loadOverview();else await loadBookings(page,true);
+  if(!$('overview').hidden)await loadOverview();else if(!$('schedulePanel').hidden)await loadSchedule();else await loadBookings(page,true);
   refreshStatus.textContent='Percubaan kemas kini terakhir: '+new Date().toLocaleTimeString('ms-MY',{timeZone:'Asia/Kuala_Lumpur'});
  });
 }
