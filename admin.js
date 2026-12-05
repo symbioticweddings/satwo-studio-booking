@@ -306,6 +306,23 @@ async function frameFactory(rows,catalog,history=false){
 function clearReport(){ $('reportBody')?.remove(); }
 async function loadReport(){
  clearReport();const p=sh_se('div','',$('module'));p.id='reportBody';
+ const css=sh_se('style','',p);css.textContent=`
+ #reportBody{display:grid;gap:12px;min-width:0}
+ #reportBody .report-pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+ #reportBody .report-pairs .panel,#reportBody .report-section{padding:14px 16px;margin:0;min-width:0}
+ #reportBody h2{font-size:18px;margin:0 0 8px}
+ #reportBody .shooter-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-start;margin:4px 0}
+ #reportBody button{width:auto;min-height:30px;padding:6px 11px;font-size:12px;flex:0 0 auto}
+ #reportBody table{width:100%;font-size:12px;table-layout:auto}
+ #reportBody th,#reportBody td{padding:7px 8px;vertical-align:middle}
+ #reportBody .report-pairs th:last-child,#reportBody .report-pairs td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+ #reportBody .report-pairs tbody tr:last-child{font-weight:600}
+ #reportBody .report-slot-row{display:grid;grid-template-columns:95px 1fr 65px;gap:12px;align-items:center;margin:10px 0;font-size:12px}
+ #reportBody .report-slot-row progress{height:10px;margin:0}
+ #reportBody .system-note{margin:0;text-align:left;font-size:12px}
+ #reportBody form[hidden]{display:none!important}
+ @media(max-width:760px){#reportBody .report-pairs{grid-template-columns:1fr}}
+ `;
  if(!shooterOwner()){sh_se('p','Laporan kewangan hanya untuk owner.',p);return;}
  try{
  const [r,expenses]=await Promise.all([frameRpc('admin_financial_report'),frameRpc('admin_list_expenses')]);
@@ -314,18 +331,18 @@ async function loadReport(){
  sh_se('p','Semua rekod termasuk data ujian. Belum termasuk caj gateway dan late payment CHIP.',p,'system-note');
  const grid=sh_se('div','',p,'shooter-metrics');
  for(const [k,v] of [['Kutipan bersih booking',r.booking.net_received],['Kutipan bersih frame',r.frame.net_received],['Anggaran lebihan',r.estimated_surplus],['Lebihan tunai direkod',r.cash_surplus]]){const c=sh_se('div','',grid,'panel');sh_se('small',k,c);sh_se('strong',fmt(v),c);}
- const bar=sh_se('div','',p,'shooter-toolbar');sh_sb(bar,'Refresh',loadReport);
+ const bar=sh_se('div','',p,'shooter-toolbar');sh_sb(bar,'↻ Refresh',loadReport);
  const groups=[['Tempahan studio',r.booking,[['sales','Nilai jualan aktif'],['gross_received','Kutipan kasar'],['refund','Refund selesai'],['net_received','Kutipan bersih'],['outstanding','Baki pelanggan'],['after_shooter','Selepas kos shooter']]],['Frame',r.frame,[['gross_received','Kutipan kasar'],['refund','Refund'],['net_received','Kutipan bersih'],['factory_cost','Kos kilang'],['factory_paid','Sudah bayar kilang'],['factory_outstanding','Baki batch kilang'],['estimated_profit','Anggaran untung frame']]],['Shooter',r.shooter,[['total_cost','Kos shooter'],['paid','Sudah bayar'],['outstanding','Belum bayar']]],['Operasi',r.expenses,[['total','Jumlah kos'],['paid','Sudah bayar'],['outstanding','Belum bayar']]]];
- const exportRows=[];for(const [title,obj,fields] of groups){const c=sh_se('div','',p,'panel');sh_se('h2',title,c);table(sh_se('div','',c,'tableScroll'),['Butiran','Jumlah'],fields.map(([key,label])=>[label,fmt(obj[key])]));for(const [key,label] of fields)exportRows.push({kategori:title,butiran:label,jumlah:obj[key]??''});}
+ const pairs=sh_se('div','',p,'report-pairs');const exportRows=[];for(const [title,obj,fields] of groups){const c=sh_se('div','',pairs,'panel');sh_se('h2',title,c);table(sh_se('div','',c,'tableScroll'),['Butiran','Jumlah'],fields.map(([key,label])=>[label,fmt(obj[key])]));for(const [key,label] of fields)exportRows.push({kategori:title,butiran:label,jumlah:obj[key]??''});}
  if(r.frame.missing_cost_count)sh_se('p',r.frame.missing_cost_count+' order belum ada kos kilang. Anggaran keuntungan belum lengkap.',p,'system-note');
- const slot=sh_se('div','',p,'panel');sh_se('h2','Prestasi slot · '+r.slots.total,slot);for(const k of ['klasik','minimal']){sh_se('p',decoLabel(k)+' · '+r.slots[k]+' slot',slot);const meter=sh_se('progress','',slot);meter.max=Math.max(1,Number(r.slots.total));meter.value=Number(r.slots[k]);meter.style.width='100%';meter.style.accentColor='#74795d';}
- sh_sb(bar,'Export CSV laporan',async()=>voucherCSV('satwo-laporan-termasuk-ujian.csv',['kategori','butiran','jumlah'],[...exportRows,{kategori:'Ringkasan',butiran:'Anggaran lebihan',jumlah:r.estimated_surplus??''},{kategori:'Ringkasan',butiran:'Lebihan tunai',jumlah:r.cash_surplus}]));
- const ep=sh_se('div','',p,'panel');sh_se('h2','Perbelanjaan operasi',ep);const eb=sh_se('div','',ep,'shooter-toolbar');const f=sh_se('form','',ep,'shooter-form');f.hidden=true;sh_sb(eb,'+ Rekod perbelanjaan',async()=>{f.hidden=!f.hidden;});
+ const slot=sh_se('div','',p,'panel report-section');sh_se('h2','Prestasi slot · '+r.slots.total,slot);for(const k of ['klasik','minimal']){const line=sh_se('div','',slot,'report-slot-row');sh_se('span',decoLabel(k),line);const meter=sh_se('progress','',line);meter.setAttribute('aria-label',decoLabel(k));sh_se('strong',r.slots[k]+' slot',line);meter.max=Math.max(1,Number(r.slots.total));meter.value=Number(r.slots[k]);meter.style.width='100%';meter.style.accentColor='#74795d';}
+ sh_sb(bar,'↓ Export CSV laporan',async()=>voucherCSV('satwo-laporan-termasuk-ujian.csv',['kategori','butiran','jumlah'],[...exportRows,{kategori:'Ringkasan',butiran:'Anggaran lebihan',jumlah:r.estimated_surplus??''},{kategori:'Ringkasan',butiran:'Lebihan tunai',jumlah:r.cash_surplus}]));
+ const ep=sh_se('div','',p,'panel report-section');sh_se('h2','Perbelanjaan operasi',ep);const eb=sh_se('div','',ep,'shooter-toolbar');const f=sh_se('form','',ep,'shooter-form');f.hidden=true;sh_sb(eb,'+ Rekod perbelanjaan',async()=>{f.hidden=!f.hidden;});
  const dt=sh_sf(f,'Tarikh',new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),'date');dt.required=true;
  const cat=sh_se('select','',sh_se('label','Kategori',f));for(const k of ['Sewa','Dekorasi','Utiliti','Marketing','Peralatan','Lain-lain'])sh_se('option',k,cat).value=k;
  const desc=sh_sf(f,'Keterangan');desc.required=true;desc.maxLength=200;const amt=sh_sf(f,'Jumlah (RM)','','number');amt.required=true;amt.min='0.01';amt.step='0.01';const method=sh_se('select','',sh_se('label','Kaedah bayaran',f));for(const [k,v] of [['cash','Tunai'],['qr','QR'],['bank_transfer','Bank transfer'],['other','Lain-lain']])sh_se('option',v,method).value=k;
  const paid=sh_se('input','',sh_se('label','Sudah dibayar',f));paid.type='checkbox';paid.checked=true;const ref=sh_sf(f,'Rujukan (optional)');const notes=sh_sf(f,'Catatan (optional)');const save=sh_se('button','Simpan perbelanjaan',f);save.type='submit';f.onsubmit=e=>{e.preventDefault();if(busy||!f.reportValidity()||!confirm('Rekod perbelanjaan '+money(amt.value)+'?'))return;run(async()=>{await frameRpc('admin_record_expense',{p_date:dt.value,p_category:cat.value,p_description:desc.value,p_amount:Number(amt.value),p_method:method.value,p_is_paid:paid.checked,p_reference:ref.value||null,p_notes:notes.value||null});await loadReport();});};
- sh_sb(eb,'Export CSV perbelanjaan',async()=>voucherCSV('satwo-perbelanjaan-termasuk-ujian.csv',['expense_date','category','description','amount','payment_method','is_paid','reference','notes','voided_at','void_reason'],expenses));
+ sh_sb(eb,'↓ Export CSV perbelanjaan',async()=>voucherCSV('satwo-perbelanjaan-termasuk-ujian.csv',['expense_date','category','description','amount','payment_method','is_paid','reference','notes','voided_at','void_reason'],expenses));
  const w=sh_se('div','',ep,'tableScroll');table(w,['Tarikh','Kategori','Keterangan','Jumlah','Status','Tindakan'],expenses.map(x=>[dateLabel(x.expense_date),x.category,x.description,money(x.amount),x.voided_at?'Dibatalkan':x.is_paid?'Sudah bayar':'Belum bayar','']));w.querySelectorAll('tbody tr').forEach((tr,i)=>{const x=expenses[i];if(x.voided_at)return;if(!x.is_paid)sh_sb(tr.lastElementChild,'Tanda dibayar',async()=>{if(confirm('Sahkan bayaran telah dibuat?')){await frameRpc('admin_expense_mark_paid',{p_id:x.id});await loadReport();}});sh_sb(tr.lastElementChild,'Batal rekod',async()=>{const reason=prompt('Sebab pembatalan rekod (bukan refund wang):');if(reason?.trim()){await frameRpc('admin_void_expense',{p_id:x.id,p_reason:reason.trim()});await loadReport();}});});
  sh_se('p','Anggaran lebihan bukan untung perakaunan muktamad. Perbelanjaan tunai tidak mengubah baki tunai di studio dalam modul Pembayaran.',p,'system-note');
  }catch(e){if(p.isConnected){p.replaceChildren();sh_se('p','Laporan gagal dimuatkan: '+(e.message||'Ralat'),p);sh_sb(p,'Cuba semula',loadReport);}}
