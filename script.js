@@ -711,6 +711,31 @@ backToCustomerBtn.addEventListener("click", () => {
 });
 
 const voucherInput = document.getElementById("voucher-code");
+// Keep voucher optional and visually secondary; preserve existing controls.
+const voucherGroup = voucherInput.closest('.form-group');
+const paymentSummaryBox = paymentStep.querySelector('.payment-summary');
+if (voucherGroup && paymentSummaryBox) {
+    const disclosure = document.createElement('details');
+    disclosure.style.cssText = 'margin: 14px 0 18px; font-size: 0.9rem;';
+    const label = document.createElement('summary');
+    label.textContent = 'Ada kod voucher?';
+    label.style.cssText = 'cursor:pointer; color: #62664e; padding: 6px 0;';
+    disclosure.append(label);
+    paymentSummaryBox.after(disclosure);
+    disclosure.append(voucherGroup);
+    voucherGroup.style.marginTop = '10px';
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Buang voucher';
+    remove.style.cssText = 'background:none;border:0;text-decoration:underline;cursor:pointer;color:#62664e;padding:6px 0;';
+    voucherGroup.append(remove);
+    remove.addEventListener('click', () => {
+        voucherInput.value = '';
+        voucherInput.dispatchEvent(new Event('input', {bubbles:true}));
+        disclosure.open = false;
+    });
+    voucherInput.addEventListener('input', () => { if (voucherInput.value.trim()) disclosure.open = true; });
+}
 let voucherApproved = "", voucherSequence = 0;
 function voucherSignature() { return JSON.stringify([voucherInput.value.trim().toUpperCase(),deco.value,date.value,time.value,hasExtraSlot,extraSlotTime,pax.value]); }
 let securityToken = "", submitting = false, widgetId = null;
@@ -748,6 +773,7 @@ document.getElementById("check-voucher").onclick = async () => {
     const code = voucherInput.value.trim().toUpperCase();
     if (!code) {message.textContent = "Tiada voucher dipilih."; return;}
     const signature = voucherSignature(), seq = ++voucherSequence;
+    message.closest("details")?.setAttribute("open", "");
     message.textContent = "Sedang menyemak...";
     try {
         const {data,error} = await supabaseClient.rpc("preview_booking_voucher", {p_code:code,p_deco:deco.value.toLowerCase(),p_date:date.value,p_pax:Number(pax.value),p_slot_count:hasExtraSlot && extraSlotTime ? 2 : 1});
