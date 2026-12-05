@@ -369,6 +369,7 @@ basePrice.textContent =
 
 // Update booking summary
 
+let refreshPaymentOnBookingChange = () => {};
 function updateSummary() {
 
     summaryDeco.textContent =
@@ -431,6 +432,7 @@ updateExtraSlotSection();
 if (document.getElementById("continue-booking")) {
     updateContinueButton();
 }
+refreshPaymentOnBookingChange();
 }
 
 // Collection selection
@@ -546,6 +548,7 @@ continueBookingBtn.addEventListener("click", () => {
 
     if (continueBookingBtn.disabled) return;
 
+    paymentStep.hidden = true;
     customerStep.hidden = false;
 
     customerStep.scrollIntoView({
@@ -556,6 +559,7 @@ continueBookingBtn.addEventListener("click", () => {
 
 backToBookingBtn.addEventListener("click", () => {
 
+    paymentStep.hidden = true;
     customerStep.hidden = true;
 
     document.getElementById("booking")
@@ -658,6 +662,7 @@ paymentBtn.addEventListener("click", () => {
     paymentStep.hidden = false;
     initTurnstile();
     updateDepositButton();
+    if (voucherInput.value.trim()) document.getElementById("check-voucher").click();
 
     paymentStep.scrollIntoView({
         behavior: "smooth",
@@ -677,10 +682,7 @@ backToCustomerBtn.addEventListener("click", () => {
 });
 // Refresh payment summary when booking changes
 
-pax.addEventListener("change", () => {
-    updateSummary();
-    updatePaymentSummary();
-});
+
 // Terms and Conditions
 
 const termsDialog = document.querySelector("dialog.terms-modal");
@@ -698,7 +700,7 @@ closeTermsBtn.addEventListener("click", () => {
 });
 
 function updateDepositButton() {
-    payDepositBtn.disabled = !agreeTerms.checked || !securityToken || submitting || (voucherInput.value.trim() !== "" && voucherApproved !== voucherSignature());
+    payDepositBtn.disabled = !agreeTerms.checked || !securityToken || submitting || continueBookingBtn.disabled || (voucherInput.value.trim() !== "" && voucherApproved !== voucherSignature());
 }
 
 agreeTerms.addEventListener("change", updateDepositButton);
@@ -726,8 +728,20 @@ function initTurnstile() {
 }
 updateDepositButton();
 // Read-only server voucher preview; booking remains authoritative.
-voucherInput.addEventListener("input", () => { updatePaymentSummary(); updateDepositButton(); });
-for (const el of [deco,date,time,pax]) el.addEventListener("change", () => { updatePaymentSummary(); updateDepositButton(); });
+voucherInput.addEventListener("input", () => { lastBookingSignature = voucherSignature(); updatePaymentSummary(); updateDepositButton(); });
+let lastBookingSignature = voucherSignature();
+refreshPaymentOnBookingChange = () => {
+    const current = voucherSignature();
+    if (current === lastBookingSignature) return;
+    lastBookingSignature = current;
+    agreeTerms.checked = false;
+    updatePaymentSummary();
+    updateDepositButton();
+    if (!paymentStep.hidden) {
+        paymentStep.hidden = true;
+        customerStep.hidden = true;
+    }
+};
 document.getElementById("check-voucher").onclick = async () => {
     updatePaymentSummary(); updateDepositButton();
     const message = document.getElementById("voucher-message");
