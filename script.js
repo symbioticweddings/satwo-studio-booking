@@ -615,6 +615,8 @@ const backToCustomerBtn =
 const depositPerSlot = 50;
 
 function updatePaymentSummary() {
+    voucherApproved = ""; voucherSequence++;
+    document.getElementById("voucher-message").textContent = "";
 
     calculatePrice();
 
@@ -655,6 +657,7 @@ paymentBtn.addEventListener("click", () => {
     customerStep.hidden = true;
     paymentStep.hidden = false;
     initTurnstile();
+    updateDepositButton();
 
     paymentStep.scrollIntoView({
         behavior: "smooth",
@@ -695,7 +698,7 @@ closeTermsBtn.addEventListener("click", () => {
 });
 
 function updateDepositButton() {
-    payDepositBtn.disabled = !agreeTerms.checked || !securityToken || submitting;
+    payDepositBtn.disabled = !agreeTerms.checked || !securityToken || submitting || (voucherInput.value.trim() !== "" && voucherApproved !== voucherSignature());
 }
 
 agreeTerms.addEventListener("change", updateDepositButton);
@@ -705,6 +708,9 @@ backToCustomerBtn.addEventListener("click", () => {
     updateDepositButton();
 });
 
+const voucherInput = document.getElementById("voucher-code");
+let voucherApproved = "", voucherSequence = 0;
+function voucherSignature() { return JSON.stringify([voucherInput.value.trim().toUpperCase(),deco.value,date.value,time.value,hasExtraSlot,extraSlotTime,pax.value]); }
 let securityToken = "", submitting = false, widgetId = null;
 let lastPayload = "", requestKey = "";
 const checkoutMessage = document.getElementById("checkout-message");
@@ -719,21 +725,29 @@ function initTurnstile() {
     });
 }
 updateDepositButton();
-// Voucher preview only; server determines final price.
+// Read-only server voucher preview; booking remains authoritative.
+voucherInput.addEventListener("input", () => { updatePaymentSummary(); updateDepositButton(); });
+for (const el of [deco,date,time,pax]) el.addEventListener("change", () => { updatePaymentSummary(); updateDepositButton(); });
 document.getElementById("check-voucher").onclick = async () => {
+    updatePaymentSummary(); updateDepositButton();
     const message = document.getElementById("voucher-message");
-    const code = document.getElementById("voucher-code").value.trim().toUpperCase();
+    const code = voucherInput.value.trim().toUpperCase();
     if (!code) {message.textContent = "Tiada voucher dipilih."; return;}
-    calculatePrice();
-    const subtotal = Number(totalPrice.textContent.replace(/[^0-9.]/g, ""));
+    const signature = voucherSignature(), seq = ++voucherSequence;
     message.textContent = "Sedang menyemak...";
     try {
-        const {data,error} = await supabaseClient.rpc("validate_voucher", {p_code:code,p_subtotal:subtotal});
-        message.textContent = !error && data?.valid === true ? "Voucher sah untuk anggaran ini. Diskaun: " + formatMoney(Number(data.discount_amount)) + ". Jumlah akhir disahkan server." : "Voucher belum dapat disahkan.";
-    } catch {message.textContent = "Semakan voucher terganggu.";}
+        const {data,error} = await supabaseClient.rpc("preview_booking_voucher", {p_code:code,p_deco:deco.value.toLowerCase(),p_date:date.value,p_pax:Number(pax.value),p_slot_count:hasExtraSlot && extraSlotTime ? 2 : 1});
+        if (seq !== voucherSequence || signature !== voucherSignature()) return;
+        if (error || data?.valid !== true) {message.textContent = data?.message || "Voucher belum dapat disahkan."; return;}
+        for (const [id,amount] of [["payment-total",data.total_amount],["payment-deposit",data.deposit_amount],["payment-balance",data.balance_after_deposit]]) document.getElementById(id).textContent = formatMoney(Number(amount));
+        voucherApproved = signature;
+        message.textContent = "Voucher sah. Harga asal: " + formatMoney(Number(data.subtotal)) + " · Diskaun: " + formatMoney(Number(data.discount_amount));
+        updateDepositButton();
+    } catch {if (seq === voucherSequence) message.textContent = "Semakan voucher terganggu.";}
 };
 payDepositBtn.addEventListener("click", async () => {
     validateCustomerForm(); updateContinueButton();
+    if (voucherInput.value.trim() && voucherApproved !== voucherSignature()) { updateDepositButton(); return; }
     if (submitting || !securityToken || !agreeTerms.checked || paymentBtn.disabled || continueBookingBtn.disabled) return;
     const slots = [time.value, ...(hasExtraSlot ? [extraSlotTime] : [])].map(t => ({deco:deco.value.toLowerCase(),booking_date:date.value,slot_time:t,pax:Number(pax.value)}));
     const payload = {customer_name:nameInput.value.trim(),phone:phoneInput.value,email:emailInput.value.trim(),notes:document.getElementById("customer-note").value,voucher_code:document.getElementById("voucher-code").value.trim().toUpperCase(),terms_accepted:true,slots};
