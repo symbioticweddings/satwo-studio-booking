@@ -249,7 +249,7 @@ async function refreshData(){
  });
 }
 refreshButton.addEventListener('click',refreshData);
-setInterval(refreshData,60000);
+// Manual refresh only: use Refresh data or browser reload.
 function sh_se(tag,text,parent,cls=''){const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e;}
 function sh_sb(parent,text,fn){const b=sh_se('button',text,parent,'secondary');const paths={'Tambah order':'M12 5v14M5 12h14','Tambah frame':'M12 5v14M5 12h14','Katalog frame':'M3 3h18v18H3zM3 16l6-6 5 5 3-3 4 4','Tambah shooter':'M12 5v14M5 12h14','Export CSV':'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5','Lihat':'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12m10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6','Edit':'m4 16 12-12 4 4L8 20H4z','Remove':'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'};if(paths[text]){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('class','shooter-icon');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',paths[text]);svg.append(path);b.prepend(svg);}b.type='button';b.onclick=()=>run(fn);return b;}
 async function sh_srpc(name,args={}){const {data,error}=await db.rpc(name,args);if(error||data?.success!==true)throw Error(error?.message||'Permintaan gagal.');return data;}
