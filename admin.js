@@ -419,9 +419,9 @@ async function loadLanguageSettings(a){
  const language=sh_se('details','',body,'settings-language');
  const summary=sh_se('summary',tr('Bahasa & Lokalisasi'),language);
  for(const [i,item] of items.entries()){
-  const active=i===7;
+  const active=i===7||(i===0&&a.role==='owner');
   const tile=sh_se(active?'button':'div','',grid,'settings-tile');
-  if(active){tile.type='button';tile.onclick=()=>{language.open=!language.open;if(language.open)language.scrollIntoView({block:'nearest',behavior:'smooth'});};}
+  if(active){tile.type='button';tile.onclick=()=>{if(i===0){openGeneralSettings(body,grid,language,copy);return;}language.open=!language.open;if(language.open)language.scrollIntoView({block:'nearest',behavior:'smooth'});};}
   const ico=sh_se('span','',tile,'settings-icon');ico.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+item[4]+'"/></svg>';
   const words=sh_se('span','',tile,'settings-copy');sh_se('strong',copy(item[0],item[1]),words);sh_se('span',copy(item[2],item[3]),words,'settings-desc');
   sh_se('span',active?'›':copy('Akan datang','Coming soon'),tile,'settings-state');
@@ -452,4 +452,21 @@ async function loadLanguageSettings(a){
    }catch(err){status.textContent=tr('Gagal menyimpan: ')+err.message;}finally{admin.disabled=booking.disabled=false;}
   });};
  }catch(err){status.textContent=tr('Gagal memuatkan tetapan: ')+err.message;}
+}
+
+async function openGeneralSettings(body,grid,language,copy){
+ if(body.querySelector('.general-settings'))return;
+ grid.hidden=true;language.hidden=true;
+ const panel=sh_se('section','',body,'general-settings');
+ const back=sh_se('button',copy('‹ Kembali','‹ Back to settings'),panel,'general-back');back.type='button';back.onclick=()=>{panel.remove();grid.hidden=false;language.hidden=false;};
+ sh_se('h2',copy('Tetapan umum','General Settings'),panel);
+ const status=sh_se('p',copy('Memuatkan…','Loading…'),panel,'general-status');status.setAttribute('role','status');
+ try{
+ const data=await frameRpc('satwo_get_general_settings');if(!panel.isConnected)return;
+ const form=sh_se('form','',panel,'general-form');const fields={};
+ const groups=[['Identiti studio','Studio identity',[['studio_name','Nama studio','Studio name','text'],['logo_url','Pautan logo','Logo URL','url']]],['Maklumat hubungan','Contact information',[['whatsapp_number','Nombor WhatsApp','WhatsApp number','tel'],['email','Emel','Email address','email'],['address','Alamat studio','Studio address','text'],['google_maps_url','Pautan Google Maps','Google Maps link','url']]],['Media sosial','Social media',[['instagram_url','Instagram','Instagram','url'],['tiktok_url','TikTok','TikTok','url']]]];
+ for(const [ms,en,items] of groups){const section=sh_se('section','',form,'general-section');sh_se('h3',copy(ms,en),section);const row=sh_se('div','',section,'general-fields');for(const [key,m,e,type] of items){const input=sh_sf(row,copy(m,e),data?.[key]??(key==='studio_name'?"sa'two studio":''),type);input.maxLength=key.endsWith('_url')?2048:500;fields[key]=input;if(key==='studio_name')input.required=true;if(key==='logo_url')input.placeholder='https://…';}}
+ const save=sh_se('button',copy('Simpan tetapan','Save settings'),form,'general-save');save.type='submit';status.textContent='';
+ form.onsubmit=async e=>{e.preventDefault();if(save.disabled||!form.reportValidity())return;const values=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()]));if(!values.studio_name){status.textContent=copy('Nama studio diperlukan.','Studio name is required.');return;}for(const [k,v] of Object.entries(values)){if(k.endsWith('_url')&&v&&!/^https:\/\//i.test(v)){status.textContent=copy('Gunakan pautan HTTPS.','Use HTTPS links.');return;}}save.disabled=true;Object.values(fields).forEach(f=>f.disabled=true);status.textContent=copy('Menyimpan…','Saving…');try{await frameRpc('satwo_set_general_settings',{p_general:values});const verified=await frameRpc('satwo_get_general_settings');if(Object.keys(values).some(k=>verified?.[k]!==values[k]))throw Error(copy('Pengesahan simpan gagal.','Save verification failed.'));status.textContent=copy('Tetapan berjaya disimpan.','Settings saved successfully.');}catch(err){status.textContent=copy('Gagal menyimpan: ','Unable to save: ')+err.message;}finally{save.disabled=false;Object.values(fields).forEach(f=>f.disabled=false);}};
+ }catch(err){status.textContent=copy('Gagal memuatkan: ','Unable to load: ')+err.message;}
 }
