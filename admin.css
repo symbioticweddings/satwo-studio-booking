@@ -62,3 +62,5 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
  #overview .dash-layout #dashChart{flex:1;display:flex;align-items:center;justify-content:center;min-width:0}
  #overview .dash-layout #dashChart svg{max-height:260px}
 }
+
+#module:has(#languageSettingsBody)>h2{display:none}#languageSettingsBody{max-width:850px}#languageSettingsBody h3{margin:0 0 18px}.language-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}.language-form label{display:grid;gap:8px;margin:0}.language-form select{width:100%;min-height:44px;padding:10px;border:1px solid #d8d7ce;border-radius:8px;background:#faf9f5;font:inherit}.language-form small{display:block}.language-form p,.language-form button{grid-column:1/-1}.language-form button{width:auto;justify-self:start;padding:12px 24px} @media(max-width:650px){.language-form{grid-template-columns:1fr}}
