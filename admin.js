@@ -317,7 +317,13 @@ async function loadReport(){
  #reportBody th,#reportBody td{padding:7px 8px;vertical-align:middle}
  #reportBody .report-pairs th:last-child,#reportBody .report-pairs td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
  #reportBody .report-pairs tbody tr:last-child{font-weight:600}
- #reportBody .report-slot-row{display:grid;grid-template-columns:95px 1fr 65px;gap:12px;align-items:center;margin:10px 0;font-size:12px}
+ #reportBody .report-details{margin:0;width:100%;min-width:0}
+ #reportBody .report-detail-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid rgba(100,105,80,.17);font-size:12px;line-height:1.4}
+ #reportBody .report-detail-row dt{margin:0;min-width:0;overflow-wrap:anywhere}
+ #reportBody .report-detail-row dd{margin:0;text-align:right;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
+ #reportBody .report-detail-row:last-child{font-weight:600;border-bottom:0}
+ #reportBody .report-slot-row{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:12px;align-items:center;margin:8px 0;font-size:12px;max-width:680px}
+ #reportBody .report-slot-row strong{font-size:12px!important;line-height:1.4!important;white-space:nowrap;font-weight:600;display:block;margin:0;text-align:right}
  #reportBody .report-slot-row progress{height:10px;margin:0}
  #reportBody .system-note{margin:0;text-align:left;font-size:12px}
  #reportBody form[hidden]{display:none!important}
@@ -333,7 +339,7 @@ async function loadReport(){
  for(const [k,v] of [['Kutipan bersih booking',r.booking.net_received],['Kutipan bersih frame',r.frame.net_received],['Anggaran lebihan',r.estimated_surplus],['Lebihan tunai direkod',r.cash_surplus]]){const c=sh_se('div','',grid,'panel');sh_se('small',k,c);sh_se('strong',fmt(v),c);}
  const bar=sh_se('div','',p,'shooter-toolbar');sh_sb(bar,'↻ Refresh',loadReport);
  const groups=[['Tempahan studio',r.booking,[['sales','Nilai jualan aktif'],['gross_received','Kutipan kasar'],['refund','Refund selesai'],['net_received','Kutipan bersih'],['outstanding','Baki pelanggan'],['after_shooter','Selepas kos shooter']]],['Frame',r.frame,[['gross_received','Kutipan kasar'],['refund','Refund'],['net_received','Kutipan bersih'],['factory_cost','Kos kilang'],['factory_paid','Sudah bayar kilang'],['factory_outstanding','Baki batch kilang'],['estimated_profit','Anggaran untung frame']]],['Shooter',r.shooter,[['total_cost','Kos shooter'],['paid','Sudah bayar'],['outstanding','Belum bayar']]],['Operasi',r.expenses,[['total','Jumlah kos'],['paid','Sudah bayar'],['outstanding','Belum bayar']]]];
- const pairs=sh_se('div','',p,'report-pairs');const exportRows=[];for(const [title,obj,fields] of groups){const c=sh_se('div','',pairs,'panel');sh_se('h2',title,c);table(sh_se('div','',c,'tableScroll'),['Butiran','Jumlah'],fields.map(([key,label])=>[label,fmt(obj[key])]));for(const [key,label] of fields)exportRows.push({kategori:title,butiran:label,jumlah:obj[key]??''});}
+ const pairs=sh_se('div','',p,'report-pairs');const exportRows=[];for(const [title,obj,fields] of groups){const c=sh_se('div','',pairs,'panel');sh_se('h2',title,c);const details=sh_se('dl','',c,'report-details');for(const [key,label] of fields){const line=sh_se('div','',details,'report-detail-row');sh_se('dt',label,line);sh_se('dd',fmt(obj[key]),line);}for(const [key,label] of fields)exportRows.push({kategori:title,butiran:label,jumlah:obj[key]??''});}
  if(r.frame.missing_cost_count)sh_se('p',r.frame.missing_cost_count+' order belum ada kos kilang. Anggaran keuntungan belum lengkap.',p,'system-note');
  const slot=sh_se('div','',p,'panel report-section');sh_se('h2','Prestasi slot · '+r.slots.total,slot);for(const k of ['klasik','minimal']){const line=sh_se('div','',slot,'report-slot-row');sh_se('span',decoLabel(k),line);const meter=sh_se('progress','',line);meter.setAttribute('aria-label',decoLabel(k));sh_se('strong',r.slots[k]+' slot',line);meter.max=Math.max(1,Number(r.slots.total));meter.value=Number(r.slots[k]);meter.style.width='100%';meter.style.accentColor='#74795d';}
  sh_sb(bar,'↓ Export CSV laporan',async()=>voucherCSV('satwo-laporan-termasuk-ujian.csv',['kategori','butiran','jumlah'],[...exportRows,{kategori:'Ringkasan',butiran:'Anggaran lebihan',jumlah:r.estimated_surplus??''},{kategori:'Ringkasan',butiran:'Lebihan tunai',jumlah:r.cash_surplus}]));
