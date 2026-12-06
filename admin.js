@@ -419,9 +419,9 @@ async function loadLanguageSettings(a){
  const language=sh_se('details','',body,'settings-language');
  const summary=sh_se('summary',tr('Bahasa & Lokalisasi'),language);
  for(const [i,item] of items.entries()){
-  const active=i===7||(i===0&&a.role==='owner');
+  const active=i===7||([0,1].includes(i)&&a.role==='owner');
   const tile=sh_se(active?'button':'div','',grid,'settings-tile');
-  if(active){tile.type='button';tile.onclick=()=>{if(i===0){openGeneralSettings(body,grid,language,copy);return;}language.open=!language.open;if(language.open)language.scrollIntoView({block:'nearest',behavior:'smooth'});};}
+  if(active){tile.type='button';tile.onclick=()=>{if(i===0){openGeneralSettings(body,grid,language,copy);return;}if(i===1){openAppearance(body,grid,language,copy);return;}language.open=!language.open;if(language.open)language.scrollIntoView({block:'nearest',behavior:'smooth'});};}
   const ico=sh_se('span','',tile,'settings-icon');ico.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+item[4]+'"/></svg>';
   const words=sh_se('span','',tile,'settings-copy');sh_se('strong',copy(item[0],item[1]),words);sh_se('span',copy(item[2],item[3]),words,'settings-desc');
   sh_se('span',active?'›':copy('Akan datang','Coming soon'),tile,'settings-state');
@@ -485,4 +485,37 @@ async function openGeneralSettings(body,grid,language,copy){
  const save=sh_se('button',copy('Simpan tetapan','Save settings'),form,'general-save');save.type='submit';status.textContent='';
  form.onsubmit=async e=>{e.preventDefault();if(save.disabled||!form.reportValidity())return;const values=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()]));if(!values.studio_name){status.textContent=copy('Nama studio diperlukan.','Studio name is required.');return;}for(const [k,v] of Object.entries(values)){if(k.endsWith('_url')&&v&&!/^https:\/\//i.test(v)){status.textContent=copy('Gunakan pautan HTTPS.','Use HTTPS links.');return;}}save.disabled=true;back.disabled=true;file.disabled=true;choose.disabled=true;remove.disabled=true;Object.values(fields).forEach(f=>f.disabled=true);status.textContent=copy('Menyimpan…','Saving…');try{values.logo_url=removed?'':savedLogo;if(pendingFile){const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[pendingFile.type];const path='logos/'+crypto.randomUUID()+'.'+ext;const bucket=db.storage.from('studio-branding');const result=await bucket.upload(path,pendingFile,{contentType:pendingFile.type,upsert:false});if(result.error)throw Error(result.error.message);values.logo_url=bucket.getPublicUrl(path).data.publicUrl;}await frameRpc('satwo_set_general_settings',{p_general:values});const verified=await frameRpc('satwo_get_general_settings');if(Object.keys(values).some(k=>verified?.[k]!==values[k]))throw Error(copy('Pengesahan simpan gagal.','Save verification failed.'));savedLogo=values.logo_url;pendingFile=null;removed=false;file.value='';renderLogo();status.textContent=copy('Tetapan berjaya disimpan.','Settings saved successfully.');}catch(err){status.textContent=copy('Gagal menyimpan: ','Unable to save: ')+err.message;}finally{save.disabled=false;back.disabled=false;file.disabled=false;choose.disabled=false;remove.disabled=!pendingFile&&(removed||!savedLogo);Object.values(fields).forEach(f=>f.disabled=false);}};
  }catch(err){status.textContent=copy('Gagal memuatkan: ','Unable to load: ')+err.message;}
+}
+
+async function openAppearance(body,grid,language,copy){
+ if(body.querySelector('.appearance-editor'))return;
+ grid.hidden=true;language.hidden=true;
+ const panel=sh_se('section','',body,'appearance-editor');
+ const back=sh_se('button',copy('‹ Kembali','‹ Back to settings'),panel,'general-back');
+ back.type='button';back.onclick=()=>{panel.remove();grid.hidden=false;language.hidden=false;};
+ sh_se('h2',copy('Penampilan website','Website Appearance'),panel);
+ const status=sh_se('p',copy('Memuatkan…','Loading…'),panel);status.setAttribute('role','status');
+ try{
+ const data=await frameRpc('satwo_get_appearance_settings');if(!panel.isConnected)return;if(!data||!data.draft||!data.published)throw Error('Missing appearance settings');
+ let draft=structuredClone(data.draft),published=structuredClone(data.published),working=structuredClone(draft);
+ const defaults={primary:'#64664e',accent:'#e6dccc',background:'#f5f1e9',card:'#fffdf8',text:'#292b25',button:'#64664e'};
+ const labels={primary:['Utama','Primary'],accent:['Aksen','Accent'],background:['Latar belakang','Background'],card:['Kad','Card'],text:['Teks','Text'],button:['Butang','Button']};
+ const layout=sh_se('div','',panel,'appearance-layout');const editor=sh_se('div','',layout,'appearance-card');const preview=sh_se('div','',layout,'appearance-card');
+ sh_se('h3',copy('Tema & warna','Theme & Colours'),editor);sh_se('h3',copy('Pratonton warna','Colour preview'),preview);
+ const state=sh_se('p','',editor);const inputs={};
+ const mock=sh_se('div','',preview,'appearance-mock');const hero=sh_se('div','',mock,'appearance-hero');sh_se('small',"sa’two studio",hero);sh_se('h2','Koleksi Raya 2027',hero);sh_se('p','Abadikan kenangan bersama keluarga.',hero);const cta=sh_se('span','Tempah Sekarang',hero,'appearance-cta');const cards=sh_se('div','',mock,'appearance-sample');sh_se('strong','Pilihan Dekorasi',cards);const sample=sh_se('div','Klasik  ·  Minimal',cards,'appearance-sample-card');
+ const actions=sh_se('div','',panel,'appearance-actions');const reset=sh_se('button',copy('Reset warna','Reset colours'),actions);const save=sh_se('button',copy('Simpan draf','Save draft'),actions);const publish=sh_se('button',copy('Terbitkan','Publish changes'),actions);[reset,save,publish].forEach(b=>b.type='button');
+ const canonical=o=>JSON.stringify(Object.keys(o||{}).sort().map(k=>[k,typeof o[k]==='object'&&o[k]!==null?canonical(o[k]):o[k]]));
+ const equal=(a,b)=>canonical(a)===canonical(b);let busy=false;
+ const colour=k=>/^#[0-9a-f]{6}$/i.test(working.colors?.[k]||'')?working.colors[k]:defaults[k];
+ const contrast=c=>{const v=c.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]>.179?'#000000':'#ffffff';};
+ function render(){for(const k of Object.keys(defaults)){inputs[k].value=colour(k);inputs[k].nextElementSibling.textContent=colour(k).toUpperCase();inputs[k].disabled=busy;}mock.style.background=colour('background');mock.style.color=colour('text');hero.style.background=colour('primary');hero.style.color=contrast(colour('primary'));cta.style.background=colour('button');cta.style.color=contrast(colour('button'));sample.style.background=colour('card');sample.style.borderColor=colour('accent');state.textContent=!equal(working,draft)?copy('Perubahan belum disimpan','Unsaved changes'):!equal(draft,published)?copy('Draf belum diterbitkan','Unpublished draft'):copy('Draf dan published sepadan','Draft and published in sync');save.disabled=busy||equal(working,draft);publish.disabled=busy||!equal(working,draft)||equal(draft,published);reset.disabled=back.disabled=busy;}
+ for(const k of Object.keys(defaults)){const row=sh_se('label',copy(...labels[k]),editor,'appearance-colour');const input=sh_se('input','',row);input.type='color';inputs[k]=input;sh_se('span','',row);input.oninput=()=>{working.colors={...(working.colors||{}),[k]:input.value};render();};}
+ reset.onclick=()=>{delete working.colors;render();};
+ async function action(fn){busy=true;render();status.textContent=copy('Memproses…','Working…');try{await fn();status.textContent=copy('Berjaya.','Success.');}catch(e){status.textContent=e.message;}finally{busy=false;render();}}
+ save.onclick=()=>action(async()=>{const r=await frameRpc('satwo_save_appearance_draft',{p_appearance:working});if(!equal(r?.draft,working))throw Error('Draft verification failed');draft=structuredClone(r.draft);});
+ publish.onclick=()=>{if(!confirm(copy('Terbitkan draf yang disimpan?','Publish the saved draft?')))return;action(async()=>{const current=await frameRpc('satwo_get_appearance_settings');if(!equal(current.draft,draft))throw Error(copy('Draf berubah. Buka semula editor.','Draft changed. Reopen editor.'));const r=await frameRpc('satwo_publish_appearance');published=structuredClone(r.published);if(!equal(published,draft))throw Error('Published draft differs; reopen editor');});};
+ back.onclick=()=>{if(!equal(working,draft)&&!confirm(copy('Buang perubahan belum disimpan?','Discard unsaved changes?')))return;panel.remove();grid.hidden=false;language.hidden=false;};
+ status.textContent=copy('Pratonton sahaja. Website pelanggan belum disambungkan.','Preview only. Customer website is not connected yet.');render();
+ }catch(e){status.textContent=e.message;}
 }
