@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 const db=createClient('https://llqzgseaxhrgpihphhcq.supabase.co','sb_publishable_gzfwRj5_LJn7PPUCCQsmLw_4z7tymZt',{auth:{persistSession:true,storageKey:"satwo-admin-session",autoRefreshToken:true,detectSessionInUrl:false}});
 const $=id=>document.getElementById(id);let factorId=null,busy=false;
-function show(id){$('sessionLoading').hidden=true;document.body.classList.toggle('dashboard',id==='ready');if(id==='ready'){navigate(0);$('logoutSlot').append($('logout'));}else{clearReport();clearOverview();clearBookings();clearSchedule();clearPayments();clearShooters();clearFrames();clearVouchers();document.querySelector('main').insertBefore($('logout'),document.querySelector('footer'));}for(const x of ['login','mfa','ready'])$(x).hidden=x!==id;$('logout').hidden=id==='login';$('qr').hidden=true;$('otp').value='';}
+function show(id){$('sessionLoading').hidden=true;document.body.classList.toggle('dashboard',id==='ready');if(id==='ready'){navigate(0);$('logoutSlot').append($('logout'));}else{clearLanguageSettings();clearReport();clearOverview();clearBookings();clearSchedule();clearPayments();clearShooters();clearFrames();clearVouchers();document.querySelector('main').insertBefore($('logout'),document.querySelector('footer'));}for(const x of ['login','mfa','ready'])$(x).hidden=x!==id;$('logout').hidden=id==='login';$('qr').hidden=true;$('otp').value='';}
 function message(s){$('message').textContent=s;}
 async function access(){const {data,error}=await db.rpc('get_studio_admin_access');if(error||data?.authorized!==true)throw Error('Akses admin tidak dibenarkan.');return data;}
 async function reset(){await db.auth.signOut({scope:'local'});factorId=null;$('qr').removeAttribute('src');$('password').value='';show('login');}
@@ -13,8 +13,8 @@ $('logout').addEventListener('click',()=>run(async()=>{await reset();}));
 db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){factorId=null;$('qr').removeAttribute('src');show('login');}});
 
 const pages=['Dashboard','Tempahan','Jadual & Slot','Pembayaran','Shooter & Staff','Tempahan Frame','Voucher & Promosi','Laporan','Tetapan Studio'];
-function navigate(i){clearReport();$('pageTitle').textContent=i===0?'Selamat datang, Admin':pages[i];$('moduleTitle').textContent=pages[i];$('overview').hidden=i!==0;$('module').hidden=i<7;$('module').querySelector('p').hidden=i===7;$('voucherPanel').hidden=i!==6;if(i!==6)clearVouchers();$('framePanel').hidden=i!==5;if(i!==5)clearFrames();$('shooterPanel').hidden=i!==4;if(i!==4)clearShooters();$('paymentPanel').hidden=i!==3;if(i!==3)clearPayments();$('schedulePanel').hidden=i!==2;if(i!==2)clearSchedule();$('bookingsPanel').hidden=i!==1;if(i!==1)clearBookings();document.querySelectorAll('.nav').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.page)===i)));}
-document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>run(async()=>{try{const a=await access();if(a.mfa_verified!==true)throw Error('MFA diperlukan.');navigate(Number(b.dataset.page));if(Number(b.dataset.page)===0)await loadOverview();if(Number(b.dataset.page)===1)await loadBookings(0);if(Number(b.dataset.page)===2)await loadSchedule();if(Number(b.dataset.page)===3)await loadPayments();if(Number(b.dataset.page)===4)await loadShooters();if(Number(b.dataset.page)===5)await loadFrames();if(Number(b.dataset.page)===6)await loadVouchers();if(Number(b.dataset.page)===7)await loadReport();}catch(e){await reset();throw e;}})));
+function navigate(i){clearLanguageSettings();clearReport();$('pageTitle').textContent=i===0?'Selamat datang, Admin':pages[i];$('moduleTitle').textContent=pages[i];$('overview').hidden=i!==0;$('module').hidden=i<7;$('module').querySelector('p').hidden=i===7;$('voucherPanel').hidden=i!==6;if(i!==6)clearVouchers();$('framePanel').hidden=i!==5;if(i!==5)clearFrames();$('shooterPanel').hidden=i!==4;if(i!==4)clearShooters();$('paymentPanel').hidden=i!==3;if(i!==3)clearPayments();$('schedulePanel').hidden=i!==2;if(i!==2)clearSchedule();$('bookingsPanel').hidden=i!==1;if(i!==1)clearBookings();document.querySelectorAll('.nav').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.page)===i)));}
+document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>run(async()=>{try{const a=await access();if(a.mfa_verified!==true)throw Error('MFA diperlukan.');navigate(Number(b.dataset.page));if(Number(b.dataset.page)===0)await loadOverview();if(Number(b.dataset.page)===1)await loadBookings(0);if(Number(b.dataset.page)===2)await loadSchedule();if(Number(b.dataset.page)===3)await loadPayments();if(Number(b.dataset.page)===4)await loadShooters();if(Number(b.dataset.page)===5)await loadFrames();if(Number(b.dataset.page)===6)await loadVouchers();if(Number(b.dataset.page)===7)await loadReport();if(Number(b.dataset.page)===8)await loadLanguageSettings(a);}catch(e){await reset();throw e;}})));
 
 const money=v=>new Intl.NumberFormat('ms-MY',{style:'currency',currency:'MYR'}).format(Number(v));
 function clearOverview(){document.querySelectorAll('.metrics strong').forEach(e=>e.textContent='—');document.querySelectorAll('#overview .empty').forEach(e=>e.textContent='Belum dimuatkan.');document.querySelectorAll('.metrics small').forEach(e=>e.textContent='Belum dimuatkan');$('bookingStatus').textContent='Public booking: belum disemak';$('loadStatus').textContent='Belum dimuatkan';$('refundOverview')?.remove();}
@@ -372,4 +372,38 @@ async function loadReport(){
  const w=sh_se('div','',ep,'tableScroll');table(w,['Tarikh','Kategori','Keterangan','Jumlah','Status','Tindakan'],expenses.map(x=>[dateLabel(x.expense_date),x.category,x.description,money(x.amount),x.voided_at?'Dibatalkan':x.is_paid?'Sudah bayar':'Belum bayar','']));w.querySelectorAll('tbody tr').forEach((tr,i)=>{const x=expenses[i];if(x.voided_at)return;if(!x.is_paid)sh_sb(tr.lastElementChild,'Tanda dibayar',async()=>{if(confirm('Sahkan bayaran telah dibuat?')){await frameRpc('admin_expense_mark_paid',{p_id:x.id});await loadReport();}});sh_sb(tr.lastElementChild,'Batal rekod',async()=>{const reason=prompt('Sebab pembatalan rekod (bukan refund wang):');if(reason?.trim()){await frameRpc('admin_void_expense',{p_id:x.id,p_reason:reason.trim()});await loadReport();}});});
  sh_se('p','Anggaran lebihan bukan untung perakaunan muktamad. Perbelanjaan tunai tidak mengubah baki tunai di studio dalam modul Pembayaran.',p,'system-note');
  }catch(e){if(p.isConnected){p.replaceChildren();sh_se('p','Laporan gagal dimuatkan: '+(e.message||'Ralat'),p);sh_sb(p,'Cuba semula',loadReport);}}
+}
+
+// 22B: owner-controlled language preferences; translations are introduced separately.
+function clearLanguageSettings(){ $('languageSettingsBody')?.remove(); }
+async function loadLanguageSettings(a){
+ clearLanguageSettings();
+ const panel=$('module');panel.querySelector('p').hidden=true;
+ const body=sh_se('div','',panel);body.id='languageSettingsBody';
+ sh_se('h3','Bahasa & Lokalisasi',body);
+ if(a.role!=='owner'){sh_se('p','Tetapan bahasa hanya boleh diubah oleh Owner.',body);return;}
+ const status=sh_se('p','Memuatkan tetapan…',body);status.setAttribute('role','status');
+ try{
+  const data=await frameRpc('satwo_get_language_settings');
+  if(!body.isConnected)return;
+  if(!['ms','en'].includes(data?.admin_language)||!['ms','en'].includes(data?.booking_language))throw Error('Tetapan bahasa tidak sah.');
+  status.textContent='';
+  const form=sh_se('form','',body,'shooter-form');
+  function field(label,description,value){
+   const l=sh_se('label',label,form);const select=sh_se('select','',l);
+   for(const [v,t] of [['ms','Bahasa Melayu'],['en','English']]){const o=sh_se('option',t,select);o.value=v;}
+   select.value=value;sh_se('small',description,l);return select;
+  }
+  const admin=field('Bahasa Admin Dashboard','Bahasa pengurusan studio.',data.admin_language);
+  const booking=field('Bahasa Website Booking','Bahasa untuk semua pelanggan.',data.booking_language);
+  sh_se('p','Terjemahan paparan akan diaktifkan dalam Step 22C dan 22D. Pelanggan tidak boleh menukar bahasa.',form);
+  const save=sh_se('button','Simpan tetapan',form);save.type='submit';
+  form.onsubmit=e=>{e.preventDefault();run(async()=>{
+   status.textContent='Menyimpan…';admin.disabled=booking.disabled=true;
+   try{const result=await frameRpc('satwo_set_language_settings',{p_admin_language:admin.value,p_booking_language:booking.value});
+    if(result?.admin_language!==admin.value||result?.booking_language!==booking.value)throw Error('Pengesahan simpan gagal.');
+    status.textContent='Tetapan bahasa berjaya disimpan.';
+   }catch(err){status.textContent='Gagal menyimpan: '+err.message;}finally{admin.disabled=booking.disabled=false;}
+  });};
+ }catch(err){status.textContent='Gagal memuatkan tetapan: '+err.message;}
 }
