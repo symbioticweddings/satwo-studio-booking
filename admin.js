@@ -252,12 +252,19 @@ $('role').before(refreshButton);
 const refreshStatus=document.createElement('p');refreshStatus.className='refresh-status';refreshStatus.setAttribute('role','status');
 $('pageTitle').parentElement.after(refreshStatus);
 async function refreshData(){
- if(busy||$('ready').hidden||$('bookingDetail').open||document.hidden)return;
- if($('overview').hidden&&$('bookingsPanel').hidden&&$('schedulePanel').hidden)return; if(!$('schedulePanel').hidden&&$('schedulePanel').querySelector('details[open]'))return;
+ if(busy||$('ready').hidden||document.hidden)return;
+ if(document.querySelector('dialog[open]'))return;
+ const current=Number(document.querySelector('.nav[aria-pressed="true"]')?.dataset.page);
+ if(!Number.isInteger(current)||current<0||current>8)return;
+ if(current===2&&$('schedulePanel').querySelector('details[open]')){refreshStatus.textContent=adminLanguage==='en'?'Close schedule settings before refreshing.':'Tutup tetapan jadual sebelum kemas kini.';return;}
  await run(async()=>{
-  const a=await access();if(a.mfa_verified!==true){await reset();throw Error('Sila log masuk semula.');}
-  if(!$('overview').hidden)await loadOverview();else if(!$('schedulePanel').hidden)await loadSchedule();else await loadBookings(page,true);
-  refreshStatus.textContent='Percubaan kemas kini terakhir: '+adminDateTime(new Date(),true);
+  refreshStatus.textContent=tr('Memuatkan…');
+  try{
+   const a=await access();if(a.mfa_verified!==true){await reset();throw Error('Sila log masuk semula.');}
+   const loaders=[loadOverview,()=>loadBookings(page,true),loadSchedule,loadPayments,loadShooters,loadFrames,loadVouchers,loadReport,()=>loadLanguageSettings(a)];
+   await loaders[current]();
+   refreshStatus.textContent=(adminLanguage==='en'?'Last refresh attempt: ':'Percubaan kemas kini terakhir: ')+adminDateTime(new Date(),true);
+  }catch(e){refreshStatus.textContent=(adminLanguage==='en'?'Refresh failed: ':'Kemas kini gagal: ')+e.message;throw e;}
  });
 }
 refreshButton.addEventListener('click',refreshData);
