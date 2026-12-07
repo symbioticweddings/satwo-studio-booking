@@ -109,3 +109,16 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
 .appearance-content label{grid-template-columns:minmax(0,1fr);}
 .appearance-content textarea{grid-column:1/-1;min-width:0;}
 @media(max-width:1050px){.appearance-layout{grid-template-columns:minmax(0,1fr);}.appearance-layout>.appearance-card:last-child{position:static;max-height:none;overflow:visible;}}
+
+/* 26G.9: centered preview typography and visible horizontal image positioning */
+.appearance-mock .appearance-hero{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:300px;text-align:center;}
+.appearance-mock .appearance-hero.has-hero-image::before{content:"";position:absolute;inset:0;z-index:-1;background-image:var(--hero-preview-image);background-size:cover;background-repeat:no-repeat;background-position:var(--hero-preview-position,center center);transform:scale(1.12);transform-origin:var(--hero-preview-position,center center);}
+.appearance-mock .appearance-hero>h2,.appearance-mock .appearance-hero>p,.appearance-mock .appearance-hero>small,.appearance-mock .appearance-sample>strong,.appearance-mock .appearance-sample>p,.appearance-mock .appearance-sample>small,.appearance-mock .appearance-content-footer>p,.appearance-mock .appearance-content-footer>small{display:block;text-align:center;align-self:center;margin:0 auto;max-width:100%;min-width:0;line-height:1.25;overflow-wrap:break-word;}
+.appearance-mock .appearance-hero>h2{width:100%;max-width:22ch;text-wrap:balance;}
+.appearance-mock .appearance-hero>p,.appearance-mock .appearance-sample>p{max-width:48ch;line-height:1.5;}
+.appearance-mock .appearance-hero>.appearance-cta{margin:4px auto 0;text-align:center;}
+.appearance-mock .appearance-sample{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:28px 18px;}
+.appearance-mock .appearance-sample-card{width:100%;max-width:520px;text-align:center;margin:4px auto 0;}
+.appearance-mock .appearance-content-footer{display:grid;gap:8px;justify-items:center;}
+.appearance-mock .appearance-content-header{align-items:center;}
+.appearance-mock .appearance-content-header>strong{margin:0;}
