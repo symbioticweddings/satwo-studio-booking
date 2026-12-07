@@ -1231,3 +1231,24 @@ footer span {
     }
     .published-typography .hero .primary-button { max-width: 100%; text-align: center; }
 }
+
+/* 26H.5.6: preserve intentional line breaks in published headings. */
+.hero h1, #collection .section-heading h2, #booking .section-heading h2 { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Compact mobile footer; desktop and theme colours remain unchanged. */
+@media (max-width: 768px) {
+    footer { padding: 28px 20px; }
+    footer h2, .published-typography footer h2 {
+        font-size: 22px;
+        line-height: 1.25;
+        letter-spacing: 2px;
+        margin: 0;
+    }
+    footer p, .published-typography footer p {
+        font-size: 12px;
+        line-height: 1.5;
+        margin: 8px 0 12px;
+        opacity: .9;
+    }
+    footer span { display: block; font-size: 10px; line-height: 1.5; opacity: .85; }
+}

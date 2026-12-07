@@ -9,11 +9,12 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_KEY
 );
-// Published website colours only; never read or apply admin drafts.
+// Published website appearance; never read or apply admin drafts.
 async function loadPublishedColours() {
     try {
         const { data, error } = await supabaseClient.rpc('satwo_get_published_appearance');
         if (error) throw error;
+        applyPublishedContent(data?.content);
         applyPublishedTypography(data?.typography);
         const colors = data?.colors;
         if (!colors || typeof colors !== 'object' || Array.isArray(colors)) return;
@@ -32,6 +33,27 @@ async function loadPublishedColours() {
         document.querySelector('meta[name="theme-color"]')?.setAttribute('content',c.background);
     } catch (error) {
         console.warn('Published colours unavailable; using default theme.', error);
+    }
+}
+function applyPublishedContent(content) {
+    if (!content || typeof content !== 'object' || Array.isArray(content)) return;
+    const selectors = {
+        header_name: '.header .logo', header_button: '.header .nav-button',
+        hero_eyebrow: '.hero .eyebrow', hero_heading: '.hero h1',
+        hero_description: '.hero p', hero_button: '.hero .primary-button',
+        hero_location: '.hero .hero-location',
+        collection_eyebrow: '#collection .section-heading .eyebrow',
+        collection_heading: '#collection .section-heading h2',
+        collection_description: '#collection .section-heading p',
+        booking_eyebrow: '#booking .section-heading .eyebrow',
+        booking_heading: '#booking .section-heading h2',
+        booking_description: '#booking .section-heading p',
+        footer_tagline: 'footer p', footer_copyright: 'footer span'
+    };
+    for (const [key, selector] of Object.entries(selectors)) {
+        if (!Object.prototype.hasOwnProperty.call(content, key) || typeof content[key] !== 'string') continue;
+        const element = document.querySelector(selector);
+        if (element) element.textContent = content[key];
     }
 }
 function applyPublishedTypography(type) {
