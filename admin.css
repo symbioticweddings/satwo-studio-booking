@@ -166,3 +166,5 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
 .appearance-language-tabs{display:flex;gap:6px;margin:12px 0; padding:4px;background:#efeee6;border-radius:9px}.appearance-language-tabs button{flex:1;min-width:0;padding:9px 6px;border:0;border-radius:6px;background:transparent;color:#51543e;font:inherit;font-size:13px;cursor:pointer}.appearance-language-tabs button[aria-pressed="true"]{background:#64664e;color:#fff}.appearance-language-tabs button:focus-visible{outline:2px solid #64664e;outline-offset:2px}
 
 .appearance-live-language{font-size:12px;font-weight:600;padding:9px 10px;background:#efeee6;border-radius:7px;color:#51543e;margin:8px 0}.appearance-language-tabs button{white-space:normal;overflow-wrap:normal;line-height:1.35}
+
+.backdrop-editor>.appearance-language-tabs{max-width:520px}.backdrop-local-preview{padding:12px 14px;background:#f5f3eb;border-radius:8px;margin:0 0 12px;overflow-wrap:anywhere}.backdrop-local-preview h3{margin:6px 0;font-size:18px}.backdrop-local-preview p{margin:4px 0;font-size:13px;white-space:pre-wrap}.backdrop-local-preview small{color:#656951}
