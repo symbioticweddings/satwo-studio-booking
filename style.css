@@ -1191,3 +1191,43 @@ footer span {
 .published-typography .eyebrow, .published-typography .hero-location { font-size: clamp(10px,calc(var(--published-body-size) * .75),18px); font-weight: var(--published-body-weight); }
 .published-typography button, .published-typography .primary-button, .published-typography .nav-button, .published-typography .select-button, .published-typography .secondary-button { font-family: var(--published-button-font); font-weight: var(--published-button-weight); font-size: clamp(12px,var(--published-button-size),22px); overflow-wrap: anywhere; }
 .published-typography input, .published-typography select, .published-typography textarea { font-family: var(--published-body-font); }
+
+/* 26H.4.1: mobile-only limits for published typography. */
+@media (max-width: 768px) {
+    .published-typography body { font-size: clamp(14px, var(--published-body-size), 16px); }
+    .published-typography .header { gap: 10px; }
+    .published-typography .header .logo {
+        font-size: clamp(12px, min(3.5vw, var(--published-body-size)), 16px);
+        letter-spacing: clamp(1px, .55vw, 2.5px);
+        white-space: nowrap;
+    }
+    .published-typography .header .nav-button {
+        font-size: clamp(12px, var(--published-button-size), 14px);
+        padding: 9px 12px;
+        white-space: nowrap;
+        overflow-wrap: normal;
+        flex-shrink: 0;
+    }
+    .published-typography .hero h1 {
+        font-size: clamp(18px, min(8.5vw, var(--published-heading-size)), 40px);
+        max-width: 100%;
+        letter-spacing: -1px;
+    }
+    .published-typography .hero p,
+    .published-typography .section-heading p,
+    .published-typography .deco-content p,
+    .published-typography footer p {
+        font-size: clamp(14px, var(--published-body-size), 16px);
+    }
+    .published-typography .eyebrow,
+    .published-typography .hero-location {
+        font-size: clamp(10px, calc(var(--published-body-size) * .75), 12px);
+    }
+    .published-typography button,
+    .published-typography .primary-button,
+    .published-typography .select-button,
+    .published-typography .secondary-button {
+        font-size: clamp(14px, var(--published-button-size), 16px);
+    }
+    .published-typography .hero .primary-button { max-width: 100%; text-align: center; }
+}
