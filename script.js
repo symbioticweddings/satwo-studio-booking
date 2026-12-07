@@ -126,13 +126,13 @@ async function loadBookingLanguage() {
         '.header .nav-button':'Book a Session', '.hero .eyebrow':'RAYA COLLECTION 2027',
         '.hero h1':'Beautiful memories, warm togetherness.', '.hero p':'Capture the smiles and beauty of Syawal with your loved ones.',
         '.hero .primary-button':'Explore Our Collections', '#collection .section-heading .eyebrow':'STUDIO COLLECTIONS',
-        '#collection .section-heading h2':'Two settings, a thousand memories.', '#collection .section-heading p':'Choose a setting to complete your Raya memories.',
+        '#collection .section-heading h2':'Many settings, a thousand memories.', '#collection .section-heading p':'Choose a setting to complete your Raya memories.',
         '#booking .section-heading .eyebrow':'SESSION BOOKING', '#booking .section-heading h2':'Capture your memories.',
         '#booking .section-heading p':'Choose a setting, date and time that suit your family.',
         'footer p':'Every moment, a memory.', 'footer span':"© 2027 sa’two studio. All rights reserved."
     };
     for (const [selector,value] of Object.entries(copy)) { const el=document.querySelector(selector); if(el) el.textContent=value; }
-    const info=['20 MINUTES','Photography session duration','1–8 PEOPLE','Included in the base price','2 SETTINGS','Exclusive Raya concepts'];
+    const info=['20 MINUTES','Photography session duration','1–8 PEOPLE','Included in the base price','— SETTINGS','Exclusive Raya concepts'];
     document.querySelectorAll('.session-info strong, .session-info span').forEach((el,i)=>{if(info[i])el.textContent=info[i];});
 }
 async function loadPublishedColours() {
@@ -226,6 +226,61 @@ function applyPublishedTypography(type) {
     }
     root.classList.add('published-typography');
 }
+function setupCollectionCarousel() {
+    const grid=document.getElementById('published-collections');
+    const nav=document.querySelector('.collection-nav');
+    const prev=document.getElementById('collection-prev'), next=document.getElementById('collection-next');
+    if (!grid || !nav || !prev || !next) return;
+    if (bookingLanguage==='en') { prev.setAttribute('aria-label','Previous collection'); next.setAttribute('aria-label','Next collection'); }
+    const update=()=>{ const max=grid.scrollWidth-grid.clientWidth; nav.hidden=max<=2; prev.disabled=grid.scrollLeft<=2; next.disabled=grid.scrollLeft>=max-2; };
+    const move=dir=>{const card=grid.querySelector('.deco-card'); if(card) grid.scrollBy({left:dir*(card.getBoundingClientRect().width+parseFloat(getComputedStyle(grid).columnGap||0)),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});};
+    prev.onclick=()=>move(-1); next.onclick=()=>move(1);
+    // Native touch scrolling remains untouched; mouse drag uses a movement threshold.
+    let drag=null, suppressClick=false;
+    grid.addEventListener('pointerdown', e=>{
+        if(e.pointerType!=='mouse' || e.button!==0) return;
+        suppressClick=false;
+        if(grid.scrollWidth-grid.clientWidth<=2) return;
+        drag={id:e.pointerId,x:e.clientX,left:grid.scrollLeft,active:false};
+    });
+    window.addEventListener('pointermove', e=>{
+        if(!drag || e.pointerId!==drag.id) return;
+        const dx=e.clientX-drag.x;
+        if(!drag.active && Math.abs(dx)<7) return;
+        if(!drag.active){
+            drag.active=true;
+            grid.classList.add('is-dragging');
+            grid.setPointerCapture(e.pointerId);
+            window.getSelection()?.removeAllRanges();
+        }
+        e.preventDefault();
+        grid.scrollLeft=drag.left-dx;
+    },{passive:false});
+    function finishDrag(e){
+        if(!drag || (e && e.pointerId!==drag.id)) return;
+        const state=drag; drag=null;
+        if(!state.active) return;
+        suppressClick=true;
+        const left=grid.scrollLeft, max=grid.scrollWidth-grid.clientWidth;
+        const first=grid.querySelector('.deco-card');
+        const stops=[0,max,...Array.from(grid.querySelectorAll('.deco-card'),card=>Math.min(max,Math.max(0,card.getBoundingClientRect().left-first.getBoundingClientRect().left)))];
+        const target=stops.reduce((a,b)=>Math.abs(b-left)<Math.abs(a-left)?b:a,0);
+        grid.classList.remove('is-dragging');
+        if(grid.hasPointerCapture(state.id)) grid.releasePointerCapture(state.id);
+        grid.scrollTo({left:target,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+        setTimeout(()=>{suppressClick=false;},0);
+    }
+    window.addEventListener('pointerup',finishDrag);
+    window.addEventListener('pointercancel',finishDrag);
+    window.addEventListener('blur',()=>finishDrag());
+    grid.addEventListener('lostpointercapture',finishDrag);
+    grid.addEventListener('dragstart',e=>e.preventDefault());
+    grid.addEventListener('click',e=>{if(suppressClick){e.preventDefault();e.stopImmediatePropagation();}},true);
+
+    grid.addEventListener('scroll',update,{passive:true});
+    window.addEventListener('resize',update); if(typeof ResizeObserver!=='undefined') new ResizeObserver(update).observe(grid);
+    update();
+}
 async function loadPublishedCollections() {
     const grid = document.getElementById('published-collections');
     const en = bookingLanguage === 'en';
@@ -240,6 +295,8 @@ async function loadPublishedCollections() {
         const {data,error} = await supabaseClient.rpc('satwo_get_published_backdrops');
         if (error || !data || typeof data !== 'object' || Array.isArray(data)) throw error || new Error('Invalid collections');
         const entries = Object.entries(data).filter(([id,item]) => /^[a-z0-9][a-z0-9_-]{0,63}$/.test(id) && item?.visible === true).sort((a,b)=>a[1].display_order-b[1].display_order || a[0].localeCompare(b[0]));
+        const count = document.getElementById('published-backdrop-count');
+        if (count) count.textContent = `${entries.length} ${en ? (entries.length === 1 ? 'SETTING' : 'SETTINGS') : 'DEKORASI'}`;
         grid.replaceChildren();
         if (!entries.length) grid.append(node('p','',en?'No collections available yet.':'Belum ada koleksi tersedia.'));
         for (const [i,[id,item]] of entries.entries()) {
@@ -271,6 +328,7 @@ async function loadPublishedCollections() {
                 }).catch(()=>{});
             }
         }
+        setupCollectionCarousel();
     } catch(error) {
         console.warn('Published collections unavailable',error);
         grid.replaceChildren(node('p','',en?'Unable to load collections. Please refresh.':'Koleksi tidak dapat dimuatkan. Sila muat semula.'));
