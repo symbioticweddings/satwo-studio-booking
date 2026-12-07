@@ -132,13 +132,6 @@ async function loadBookingLanguage() {
         'footer p':'Every moment, a memory.', 'footer span':"© 2027 sa’two studio. All rights reserved."
     };
     for (const [selector,value] of Object.entries(copy)) { const el=document.querySelector(selector); if(el) el.textContent=value; }
-    document.querySelectorAll('.deco-card').forEach((card,i)=>{
-        card.querySelector('.deco-image span').textContent='COMING SOON';
-        card.querySelector('.deco-content .eyebrow').textContent='COLLECTION '+String(i+1).padStart(2,'0');
-        card.querySelector('.deco-content p').textContent=i===0?'Rediscover nostalgia in a warm setting inspired by heritage and tradition.':'Beauty in simplicity, with a soft, modern and elegant touch.';
-        card.querySelector('.price').textContent='From RM160 / session';
-        const button=card.querySelector('.select-button'); button.textContent='Select '+button.dataset.deco;
-    });
     const info=['20 MINUTES','Photography session duration','1–8 PEOPLE','Included in the base price','2 SETTINGS','Exclusive Raya concepts'];
     document.querySelectorAll('.session-info strong, .session-info span').forEach((el,i)=>{if(info[i])el.textContent=info[i];});
 }
@@ -233,7 +226,57 @@ function applyPublishedTypography(type) {
     }
     root.classList.add('published-typography');
 }
-void loadBookingLanguage().then(loadPublishedColours);
+async function loadPublishedCollections() {
+    const grid = document.getElementById('published-collections');
+    const en = bookingLanguage === 'en';
+    const node = (tag, cls, text) => {
+        const el = document.createElement(tag);
+        if (cls) el.className = cls;
+        if (text !== undefined) el.textContent = text;
+        return el;
+    };
+    grid.replaceChildren(node('p', '', en ? 'Loading collections…' : 'Memuatkan koleksi…'));
+    try {
+        const {data,error} = await supabaseClient.rpc('satwo_get_published_backdrops');
+        if (error || !data || typeof data !== 'object' || Array.isArray(data)) throw error || new Error('Invalid collections');
+        const entries = Object.entries(data).filter(([id,item]) => /^[a-z0-9][a-z0-9_-]{0,63}$/.test(id) && item?.visible === true).sort((a,b)=>a[1].display_order-b[1].display_order || a[0].localeCompare(b[0]));
+        grid.replaceChildren();
+        if (!entries.length) grid.append(node('p','',en?'No collections available yet.':'Belum ada koleksi tersedia.'));
+        for (const [i,[id,item]] of entries.entries()) {
+            const name = (en ? item.display_name_en || item.display_name : item.display_name) || id;
+            const description = (en ? item.description_en ?? item.description : item.description) || '';
+            const card = node('article','deco-card');
+            const image = node('div','deco-image');
+            if (/^#[0-9a-f]{6}$/i.test(item.placeholder_color)) image.style.backgroundColor = item.placeholder_color;
+            const placeholder = node('span','',item.coming_soon ? (en?'COMING SOON':'BAKAL MENJELANG') : (en?'IMAGE UNAVAILABLE':'GAMBAR BELUM TERSEDIA'));
+            image.append(placeholder);
+            const content = node('div','deco-content');
+            content.append(node('span','eyebrow',(en?'COLLECTION ':'KOLEKSI ')+String(i+1).padStart(2,'0')),node('h3','',name),node('p','',description));
+            const legacy = {klasik:'Klasik',minimal:'Minimal'};
+            if (Object.hasOwn(legacy,id)) {
+                content.append(node('span','price',en?'From RM160 / session':'Dari RM160 / sesi'));
+                const button = node('button','select-button',(en?'Select ':'Pilih ')+name);
+                button.type='button'; button.dataset.deco=legacy[id]; content.append(button);
+            } else {
+                content.append(node('span','price',en?'Booking not available yet':'Tempahan belum tersedia'));
+            }
+            card.append(image,content); grid.append(card);
+            if (!item.coming_soon && typeof item.image_path === 'string' && item.image_path.startsWith(id+'/')) {
+                void supabaseClient.storage.from('studio-backdrops').createSignedUrl(item.image_path,3600).then(({data,error})=>{
+                    if(error || !data?.signedUrl) return;
+                    const img=node('img',''); img.alt=name; img.loading='lazy';
+                    img.style.cssText='width:100%;height:100%;object-fit:cover;';
+                    img.addEventListener('load',()=>image.replaceChildren(img),{once:true});
+                    img.src=data.signedUrl;
+                }).catch(()=>{});
+            }
+        }
+    } catch(error) {
+        console.warn('Published collections unavailable',error);
+        grid.replaceChildren(node('p','',en?'Unable to load collections. Please refresh.':'Koleksi tidak dapat dimuatkan. Sila muat semula.'));
+    }
+}
+void loadBookingLanguage().then(()=>Promise.all([loadPublishedColours(),loadPublishedCollections()]));
 
 // Temporary private testing access. Key stays in memory only.
 let privateTestKey = "";
@@ -663,24 +706,16 @@ refreshPaymentOnBookingChange();
 
 // Collection selection
 
-document.querySelectorAll(".select-button")
-    .forEach(button => {
-
-        button.addEventListener("click", () => {
-
-            deco.value = button.dataset.deco;
-            resetExtraSlot();
-updatePaxOptions();
-generateSlots();
-            updateSummary();
-
-            document.getElementById("booking")
-                .scrollIntoView({
-                    behavior: "smooth"
-                });
-
-        });
-    });
+document.getElementById('published-collections').addEventListener('click', event => {
+    const button = event.target.closest('button.select-button');
+    if (!button || !['Klasik','Minimal'].includes(button.dataset.deco)) return;
+    deco.value = button.dataset.deco;
+    resetExtraSlot();
+    updatePaxOptions();
+    generateSlots();
+    updateSummary();
+    document.getElementById('booking').scrollIntoView({behavior:'smooth'});
+});
 
 // Event listeners
 
