@@ -501,7 +501,7 @@ async function openAppearance(body,grid,language,copy){
  const defaults={primary:'#64664e',accent:'#e6dccc',background:'#f5f1e9',card:'#fffdf8',text:'#292b25',button:'#64664e'};
  const labels={primary:['Utama','Primary'],accent:['Aksen','Accent'],background:['Latar belakang','Background'],card:['Kad','Card'],text:['Teks','Text'],button:['Butang','Button']};
  const layout=sh_se('div','',panel,'appearance-layout');const editor=sh_se('div','',layout,'appearance-card');const preview=sh_se('div','',layout,'appearance-card');
- sh_se('h3',copy('Tema & warna','Theme & Colours'),editor);sh_se('h3',copy('Pratonton langsung','Live preview'),preview);
+ const colourHeading=sh_se('h3',copy('Tema & warna','Theme & Colours'),editor);sh_se('h3',copy('Pratonton langsung','Live preview'),preview);
  const state=sh_se('p','',editor);const inputs={},hexInputs={},presetButtons=[];
  const mock=sh_se('div','',preview,'appearance-mock');const hero=sh_se('div','',mock,'appearance-hero');sh_se('small',"sa’two studio",hero);sh_se('h2','Koleksi Raya 2027',hero);sh_se('p','Abadikan kenangan bersama keluarga.',hero);const cta=sh_se('span','Tempah Sekarang',hero,'appearance-cta');const cards=sh_se('div','',mock,'appearance-sample');sh_se('strong','Pilihan Dekorasi',cards);const sample=sh_se('div','Klasik  ·  Minimal',cards,'appearance-sample-card');
  const actions=sh_se('div','',panel,'appearance-actions');const reset=sh_se('button',copy('Reset warna','Reset colours'),actions);const save=sh_se('button',copy('Simpan draf','Save draft'),actions);const publish=sh_se('button',copy('Terbitkan','Publish changes'),actions);[reset,save,publish].forEach(b=>b.type='button');
@@ -561,6 +561,19 @@ async function openAppearance(body,grid,language,copy){
  function renderHero(){const url=safeImage(imageValue('hero_image_url'));thumb.hidden=!url;if(url)thumb.src=url;else thumb.removeAttribute('src');position.value=imageValue('hero_image_position');overlay.value=imageValue('hero_overlay');readout.textContent=overlay.value+'%';choose.textContent=url?copy('Tukar gambar','Replace image'):copy('Muat naik gambar','Upload image');[choose,file,position,overlay,imageReset].forEach(el=>el.disabled=busy);remove.disabled=busy||!url;hero.classList.toggle('has-hero-image',!!url);const align=['left','center','right'].includes(position.value)?position.value:'center';hero.style.setProperty('--hero-preview-position',align+' center');thumb.style.objectPosition=align+' center';if(url){const opacity=Number(overlay.value)/100;hero.style.setProperty('--hero-preview-image',`linear-gradient(rgba(0,0,0,${opacity}),rgba(0,0,0,${opacity})),url(${JSON.stringify(url)})`);hero.querySelectorAll('small,p,h2').forEach(el=>el.style.color='#fff');}else{hero.style.removeProperty('--hero-preview-image');} }
  file.onchange=()=>{const f=file.files[0];file.value='';if(!f||busy)return;const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[f.type];if(!ext||!f.size||f.size>5242880){status.textContent=copy('Fail tidak sah. Maksimum 5 MB.','Invalid file. Maximum 5 MB.');return;}action(async()=>{const bucket=db.storage.from('studio-hero');const path=crypto.randomUUID()+'.'+ext;const result=await bucket.upload(path,f,{contentType:f.type,upsert:false});if(result.error)throw Error(result.error.message);const url=bucket.getPublicUrl(path).data.publicUrl;if(!safeImage(url))throw Error('Invalid hero image URL');working.hero_image={...imageDefaults,...working.hero_image,hero_image_url:url};});};
 
+ // Keep the existing controls mounted so collapsing never discards edits.
+ const colourSection=sh_se('section','',editor);
+ editor.insertBefore(colourSection,colourHeading);
+ while(colourSection.nextElementSibling && colourSection.nextElementSibling!==typeSection){colourSection.append(colourSection.nextElementSibling);}
+ editor.classList.add('appearance-accordion-editor');
+ for(const [section,initialOpen] of [[colourSection,true],[typeSection,false],[contentSection,false],[imageSection,false]]){
+   const heading=section.querySelector(':scope > h3');
+   const details=sh_se('details','',editor,'appearance-accordion');
+   editor.insertBefore(details,section);
+   const summary=sh_se('summary','',details);summary.textContent=heading.textContent;
+   heading.remove();details.append(section);section.classList.add('appearance-accordion-body');
+   details.open=initialOpen;
+ }
  reset.onclick=()=>{delete working.colors;render();};
  async function action(fn){busy=true;render();status.textContent=copy('Memproses…','Working…');try{await fn();status.textContent=copy('Berjaya.','Success.');}catch(e){status.textContent=e.message;state.textContent=e.message;alert(copy('Operasi gagal: ','Operation failed: ')+e.message);}finally{busy=false;render();}}
  save.onclick=()=>action(async()=>{const payload=structuredClone(working);const r=await frameRpc('satwo_save_appearance_draft',{p_appearance:payload});if(!equal(r?.draft,payload))throw Error('Draft verification failed');const verified=await frameRpc('satwo_get_appearance_settings');if(!equal(verified?.draft,payload))throw Error('Saved draft could not be verified');draft=structuredClone(verified.draft);});
