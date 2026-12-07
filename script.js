@@ -10,6 +10,36 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_KEY
 );
 // Published website appearance; never read or apply admin drafts.
+let bookingLanguage = 'ms';
+async function loadBookingLanguage() {
+    try {
+        const {data,error} = await supabaseClient.rpc('satwo_get_booking_language');
+        if (error) throw error;
+        bookingLanguage = data === 'en' ? 'en' : 'ms';
+    } catch (error) { console.warn('Booking language unavailable; using Malay.', error); }
+    document.documentElement.lang = bookingLanguage;
+    if (bookingLanguage !== 'en') return;
+    document.title = "SA'TWO STUDIO | Raya Collection 2027";
+    const copy = {
+        '.header .nav-button':'Book a Session', '.hero .eyebrow':'RAYA COLLECTION 2027',
+        '.hero h1':'Beautiful memories, warm togetherness.', '.hero p':'Capture the smiles and beauty of Syawal with your loved ones.',
+        '.hero .primary-button':'Explore Our Collections', '#collection .section-heading .eyebrow':'STUDIO COLLECTIONS',
+        '#collection .section-heading h2':'Two settings, a thousand memories.', '#collection .section-heading p':'Choose a setting to complete your Raya memories.',
+        '#booking .section-heading .eyebrow':'SESSION BOOKING', '#booking .section-heading h2':'Capture your memories.',
+        '#booking .section-heading p':'Choose a setting, date and time that suit your family.',
+        'footer p':'Every moment, a memory.', 'footer span':"© 2027 sa’two studio. All rights reserved."
+    };
+    for (const [selector,value] of Object.entries(copy)) { const el=document.querySelector(selector); if(el) el.textContent=value; }
+    document.querySelectorAll('.deco-card').forEach((card,i)=>{
+        card.querySelector('.deco-image span').textContent='COMING SOON';
+        card.querySelector('.deco-content .eyebrow').textContent='COLLECTION '+String(i+1).padStart(2,'0');
+        card.querySelector('.deco-content p').textContent=i===0?'Rediscover nostalgia in a warm setting inspired by heritage and tradition.':'Beauty in simplicity, with a soft, modern and elegant touch.';
+        card.querySelector('.price').textContent='From RM160 / session';
+        const button=card.querySelector('.select-button'); button.textContent='Select '+button.dataset.deco;
+    });
+    const info=['20 MINUTES','Photography session duration','1–8 PEOPLE','Included in the base price','2 SETTINGS','Exclusive Raya concepts'];
+    document.querySelectorAll('.session-info strong, .session-info span').forEach((el,i)=>{if(info[i])el.textContent=info[i];});
+}
 async function loadPublishedColours() {
     try {
         const { data, error } = await supabaseClient.rpc('satwo_get_published_appearance');
@@ -71,6 +101,7 @@ function applyPublishedContent(content) {
         footer_tagline: 'footer p', footer_copyright: 'footer span'
     };
     for (const [key, selector] of Object.entries(selectors)) {
+        if (bookingLanguage === 'en' && !['header_name','hero_location'].includes(key)) continue;
         if (!Object.prototype.hasOwnProperty.call(content, key) || typeof content[key] !== 'string') continue;
         const element = document.querySelector(selector);
         if (element) element.textContent = content[key];
@@ -101,7 +132,7 @@ function applyPublishedTypography(type) {
     }
     root.classList.add('published-typography');
 }
-void loadPublishedColours();
+void loadBookingLanguage().then(loadPublishedColours);
 
 // Temporary private testing access. Key stays in memory only.
 let privateTestKey = "";
