@@ -359,12 +359,13 @@ async function loadPublishedCollections() {
             if (!item.coming_soon && paths.length) {
                 void supabaseClient.storage.from('studio-backdrops').createSignedUrl(paths[0],3600).then(({data,error})=>{
                     if(error || !data?.signedUrl) return;
-                    const img=node('img',''); img.alt=name; img.loading='lazy';
+                    const img=node('img',''); img.alt=name; img.loading='eager';
                     const trigger=node('button','gallery-trigger'); trigger.type='button';
                     trigger.setAttribute('aria-label',(en?'View gallery: ':'Lihat galeri: ')+name);
                     trigger.append(img,node('span','gallery-count',(en?'View gallery':'Lihat galeri')+' · '+paths.length));
                     trigger.onclick=()=>openBackdropGallery(name,paths,trigger);
                     img.addEventListener('load',()=>image.replaceChildren(trigger),{once:true});
+                    img.addEventListener('error',()=>console.warn('Backdrop cover image failed to load:',id),{once:true});
                     img.src=data.signedUrl;
                 }).catch(()=>{});
             }
