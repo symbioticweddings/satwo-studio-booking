@@ -2,7 +2,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const db=createClient('https://llqzgseaxhrgpihphhcq.supabase.co','sb_publishable_gzfwRj5_LJn7PPUCCQsmLw_4z7tymZt',{auth:{persistSession:true,storageKey:"satwo-admin-session",autoRefreshToken:true,detectSessionInUrl:false}});
 const $=id=>document.getElementById(id);let factorId=null,busy=false;
 const navKey='satwo-admin-navigation-v1';
-function readNav(){try{const v=JSON.parse(sessionStorage.getItem(navKey)||'null');if(v&&Number.isInteger(v.page)&&v.page>=0&&v.page<=8)return {page:v.page,sub:v.page===8&&['general','appearance','backdrops','language'].includes(v.sub)?v.sub:'',backdrop:v.page===8&&v.sub==='backdrops'?v.backdrop:null};}catch{}return {page:0,sub:''};}
+function readNav(){try{const v=JSON.parse(sessionStorage.getItem(navKey)||'null');if(v&&Number.isInteger(v.page)&&v.page>=0&&v.page<=8)return {page:v.page,sub:v.page===8&&['general','appearance','backdrops','language','pricing'].includes(v.sub)?v.sub:'',backdrop:v.page===8&&v.sub==='backdrops'?v.backdrop:null};}catch{}return {page:0,sub:''};}
 function saveNav(page,sub='',backdrop=null){try{sessionStorage.setItem(navKey,JSON.stringify({page,sub,backdrop}));}catch{}}
 function clearNav(){try{sessionStorage.removeItem(navKey);}catch{}}
 async function restoreNav(a,route){navigate(route.page);const loaders=[loadOverview,()=>loadBookings(0),loadSchedule,loadPayments,loadShooters,loadFrames,loadVouchers,loadReport,()=>loadLanguageSettings(a,route.sub,route.backdrop)];await loaders[route.page]();if(route.page!==0){try{const {data,error}=await db.rpc('get_studio_dashboard');if(!error&&data&&!$('ready').hidden){const state=data.booking_enabled===true?tr('BUKA'):data.booking_enabled===false?tr('TUTUP'):'—';$('bookingStatus').textContent='Public booking: '+state;$('systemBooking').textContent='Booking: '+state;}}catch{}}}
@@ -433,9 +433,9 @@ async function loadLanguageSettings(a,restoreSub='',restoreBackdrop=null){
  language.style.display='none';
  if(restoreSub==='language')showLanguage(true);
  for(const [i,item] of items.entries()){
-  const active=i===7||([0,1,2].includes(i)&&a.role==='owner');
+  const active=i===7||([0,1,2,3].includes(i)&&a.role==='owner');
   const tile=sh_se(active?'button':'div','',grid,'settings-tile');
-  if(active){tile.type='button';tile.onclick=()=>{if(i===0){openGeneralSettings(body,grid,language,copy);return;}if(i===1){openAppearance(body,grid,language,copy);return;}if(i===2){openBackdrops(body,grid,language,copy);return;}showLanguage(true);};}
+  if(active){tile.type='button';tile.onclick=()=>{if(i===0){openGeneralSettings(body,grid,language,copy);return;}if(i===1){openAppearance(body,grid,language,copy);return;}if(i===2){openBackdrops(body,grid,language,copy);return;}if(i===3){openPricing(body,grid,language,copy);return;}showLanguage(true);};}
   const ico=sh_se('span','',tile,'settings-icon');ico.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+item[4]+'"/></svg>';
   const words=sh_se('span','',tile,'settings-copy');sh_se('strong',copy(item[0],item[1]),words);sh_se('span',copy(item[2],item[3]),words,'settings-desc');
   sh_se('span',active?'›':copy('Akan datang','Coming soon'),tile,'settings-state');
@@ -468,7 +468,7 @@ async function loadLanguageSettings(a,restoreSub='',restoreBackdrop=null){
    }catch(err){status.textContent=tr('Gagal menyimpan: ')+err.message;}finally{admin.disabled=booking.disabled=false;}
   });};
  }catch(err){status.textContent=tr('Gagal memuatkan tetapan: ')+err.message;}
- if(body.isConnected&&a.role==='owner'){const openers={general:openGeneralSettings,appearance:openAppearance,backdrops:openBackdrops};if(Object.hasOwn(openers,restoreSub))await openers[restoreSub](body,grid,language,copy,restoreBackdrop);}
+ if(body.isConnected&&a.role==='owner'){const openers={general:openGeneralSettings,appearance:openAppearance,backdrops:openBackdrops,pricing:openPricing};if(Object.hasOwn(openers,restoreSub))await openers[restoreSub](body,grid,language,copy,restoreBackdrop);}
 }
 
 async function openGeneralSettings(body,grid,language,copy){
@@ -677,4 +677,20 @@ async function openBackdrops(body,grid,language,copy,restoreBackdrop=null){
  back.onclick=()=>{if(busy||registryBusy)return;if(!equal(working,draft)&&!confirm(copy('Buang perubahan belum disimpan?','Discard unsaved changes?')))return;panel.remove();grid.hidden=language.hidden=false;saveNav(8,language.open?'language':'');};
  panel.restoreControlState=sync;panel.canRefresh=()=>!busy&&!registryBusy&&(equal(working,draft)||confirm(copy('Buang perubahan belum disimpan?','Discard unsaved changes?')));refreshControls=()=>{render();sync();};refreshCollections=async()=>{const latest=await frameRpc('satwo_get_backdrop_settings');if(!latest?.draft||!latest?.published||!registry.filter(r=>!r.is_archived).every(r=>Array.isArray(latest.draft[r.id]?.images)))throw Error('Gallery registry mismatch; reopen editor');draft=structuredClone(latest.draft);published=structuredClone(latest.published);working=structuredClone(draft);if(selected&&!Object.hasOwn(working,selected))selected=null;registryReady=true;render();};await registryLoad();status.textContent=copy('Pratonton admin sahaja. Simpan draf sebelum terbitkan.','Admin preview only. Save draft before publishing.');render();
  }catch(e){status.textContent=e.message;}
+}
+
+async function openPricing(body,grid,language,copy){
+ saveNav(8,'pricing'); if(body.querySelector('.pricing-editor'))return;
+ grid.hidden=language.hidden=true;
+ const panel=sh_se('section','',body,'pricing-editor');
+ const back=sh_se('button',copy('‹ Kembali','‹ Back'),panel,'general-back');back.type='button';back.onclick=()=>{panel.remove();grid.hidden=language.hidden=false;saveNav(8);};
+ sh_se('h2',copy('Harga & pakej','Pricing & Packages'),panel);
+ sh_se('p',copy('Urus harga dan kapasiti setiap dekorasi.','Manage pricing and capacity for each backdrop.'),panel);
+ sh_se('p',copy('Konfigurasi sahaja — belum digunakan untuk tempahan atau pembayaran pelanggan.','Configuration only — not yet used for customer bookings or payments.'),panel,'pricing-note');
+ const status=sh_se('p','',panel);status.setAttribute('role','status');const cards=sh_se('div','',panel,'pricing-cards');
+ const fields=[['base_price','Harga biasa','Normal price'],['raya_price','Harga Raya','Raya price'],['deposit_amount','Deposit','Deposit'],['included_pax','Pax termasuk','Included pax'],['max_pax','Pax maksimum','Maximum pax'],['extra_pax_price','Caj tambahan pax','Extra pax']];
+ const isPax=k=>k==='included_pax'||k==='max_pax';let busy=false;
+ async function load(){status.textContent=copy('Memuatkan…','Loading…');const rows=await frameRpc('satwo_get_backdrop_registry');if(!Array.isArray(rows))throw Error('Invalid registry response');if(!panel.isConnected)return;cards.replaceChildren();for(const r of rows.filter(x=>!x.is_archived)){const card=sh_se('article','',cards,'pricing-card');const head=sh_se('div','',card,'pricing-head');sh_se('h3',r.name,head);const edit=sh_se('button',copy('Edit harga','Edit pricing'),head);edit.type='button';edit.disabled=!!r.booking_enabled;edit.onclick=()=>openEdit(r);const metrics=sh_se('div','',card,'pricing-metrics');for(const [k,ms,en] of fields){const cell=sh_se('div','',metrics);sh_se('small',copy(ms,en),cell);sh_se('strong',isPax(k)?`${r[k]} pax`:money(r[k]),cell);}if(r.booking_enabled)sh_se('small',copy('Harga dikunci semasa tempahan aktif.','Pricing locked while booking is enabled.'),card);}if(!cards.children.length)sh_se('p',copy('Tiada dekorasi aktif.','No active backdrops.'),cards);status.textContent='';}
+ function openEdit(r){if(busy||panel.querySelector('dialog'))return;const dialog=sh_se('dialog','',panel,'registry-dialog pricing-dialog');const form=sh_se('form','',dialog);sh_se('h3',copy('Edit harga — ','Edit pricing — ')+r.name,form);const inputs={};for(const [k,ms,en] of fields){const l=sh_se('label',copy(ms,en)+(isPax(k)?'':' (RM)'),form);const i=sh_se('input','',l);i.type='number';i.required=true;i.min=isPax(k)?'1':'0';i.step=isPax(k)?'1':'0.01';i.value=r[k];inputs[k]=i;}const msg=sh_se('p','',form);msg.setAttribute('role','status');const actions=sh_se('div','',form,'registry-form-actions');const cancel=sh_se('button',copy('Batal','Cancel'),actions);cancel.type='button';cancel.onclick=()=>dialog.close();const save=sh_se('button',copy('Simpan','Save'),actions);save.type='submit';dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});form.onsubmit=async e=>{e.preventDefault();if(busy||!form.reportValidity())return;const args={p_id:r.id,p_name:r.name};for(const [k] of fields){const v=Number(inputs[k].value);if(!Number.isFinite(v)||v<0||(isPax(k)&&(!Number.isInteger(v)||v<1)))return;args['p_'+k]=v;}if(args.p_max_pax<args.p_included_pax){msg.textContent=copy('Pax maksimum mesti sekurang-kurangnya pax termasuk.','Maximum pax must be at least included pax.');return;}if(args.p_deposit_amount>Math.min(args.p_base_price,args.p_raya_price)){msg.textContent=copy('Deposit tidak boleh melebihi harga sesi.','Deposit cannot exceed session price.');return;}busy=true;save.disabled=cancel.disabled=back.disabled=true;msg.textContent=copy('Menyimpan…','Saving…');let saved=false;try{const result=await frameRpc('satwo_edit_backdrop',args);saved=true;if(result?.id!==r.id||fields.some(([k])=>Number(result[k])!==args['p_'+k]))throw Error('Save verification failed');dialog.close();await load();status.textContent=copy('Harga berjaya disimpan.','Pricing saved successfully.');}catch(err){if(saved){dialog.close();cards.replaceChildren();status.textContent=copy('Muat semula untuk semak harga: ','Reload to verify pricing: ')+err.message;}else msg.textContent=err.message;}finally{busy=false;save.disabled=cancel.disabled=back.disabled=false;}};dialog.showModal();}
+ try{await load();}catch(e){status.textContent=e.message;}
 }
