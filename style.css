@@ -1252,3 +1252,17 @@ footer span {
     }
     footer span { display: block; font-size: 10px; line-height: 1.5; opacity: .85; }
 }
+
+/* Published hero image: preserve theme background when no image is configured. */
+.hero.has-published-hero-image, .published-colours .hero.has-published-hero-image {
+    background-image: var(--published-hero-image);
+    background-size: cover;
+    background-position: var(--published-hero-position, center center);
+    background-repeat: no-repeat;
+    color: #fff;
+}
+.hero.has-published-hero-image h1, .hero.has-published-hero-image .eyebrow,
+.hero.has-published-hero-image p, .hero.has-published-hero-image .hero-location {
+    color: #fff;
+    text-shadow: 0 1px 4px rgba(0,0,0,.5);
+}

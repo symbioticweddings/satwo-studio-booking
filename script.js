@@ -15,6 +15,7 @@ async function loadPublishedColours() {
         const { data, error } = await supabaseClient.rpc('satwo_get_published_appearance');
         if (error) throw error;
         applyPublishedContent(data?.content);
+        applyPublishedHeroImage(data?.hero_image);
         applyPublishedTypography(data?.typography);
         const colors = data?.colors;
         if (!colors || typeof colors !== 'object' || Array.isArray(colors)) return;
@@ -34,6 +35,25 @@ async function loadPublishedColours() {
     } catch (error) {
         console.warn('Published colours unavailable; using default theme.', error);
     }
+}
+function applyPublishedHeroImage(settings) {
+    const hero = document.querySelector('.hero');
+    if (!hero) return;
+    hero.classList.remove('has-published-hero-image');
+    hero.style.removeProperty('--published-hero-image');
+    hero.style.removeProperty('--published-hero-position');
+    const raw = settings?.hero_image_url;
+    if (typeof raw !== 'string' || !raw) return;
+    let url;
+    try { url = new URL(raw); } catch { return; }
+    if (url.origin !== SUPABASE_URL || url.username || url.password || url.search || url.hash ||
+        !/^\/storage\/v1\/object\/public\/studio-hero\/(hero\/)?[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/.test(url.pathname)) return;
+    const position = ['left','center','right'].includes(settings.hero_image_position) ? settings.hero_image_position : 'center';
+    const value = settings.hero_overlay;
+    const opacity = typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(100,value))/100 : .4;
+    hero.style.setProperty('--published-hero-image', `linear-gradient(rgba(0,0,0,${opacity}),rgba(0,0,0,${opacity})),url(${JSON.stringify(url.href)})`);
+    hero.style.setProperty('--published-hero-position', position+' center');
+    hero.classList.add('has-published-hero-image');
 }
 function applyPublishedContent(content) {
     if (!content || typeof content !== 'object' || Array.isArray(content)) return;
