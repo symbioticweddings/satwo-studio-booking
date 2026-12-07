@@ -162,3 +162,5 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
 .backdrop-editor .backdrop-toggle input[type=checkbox]:focus-visible{outline:2px solid #50553b;outline-offset:3px}
 .backdrop-editor .backdrop-toggle input[type=checkbox]:disabled{opacity:.5;cursor:wait}
 @media(max-width:760px){.backdrop-editor .backdrop-cards{grid-template-columns:1fr}.backdrop-editor .backdrop-card{padding:12px}}
+
+.appearance-language-tabs{display:flex;gap:6px;margin:12px 0; padding:4px;background:#efeee6;border-radius:9px}.appearance-language-tabs button{flex:1;min-width:0;padding:9px 6px;border:0;border-radius:6px;background:transparent;color:#51543e;font:inherit;font-size:13px;cursor:pointer}.appearance-language-tabs button[aria-pressed="true"]{background:#64664e;color:#fff}.appearance-language-tabs button:focus-visible{outline:2px solid #64664e;outline-offset:2px}
