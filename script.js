@@ -11,6 +11,107 @@ const supabaseClient = window.supabase.createClient(
 );
 // Published website appearance; never read or apply admin drafts.
 let bookingLanguage = 'ms';
+const bookingCopy = {
+  "Pilihan dekorasi": "Select a setting",
+  "Pilih dekorasi": "Select a setting",
+  "Pilih tarikh": "Select a date",
+  "Pilih masa sesi": "Select a session time",
+  "Sila pilih dekorasi dan tarikh dahulu.": "Please select a setting and date first.",
+  "Slot Pertama": "First Session",
+  "Belum dipilih": "Not selected",
+  "Ubah Masa": "Change Time",
+  "+ Tambah Slot": "+ Add Session",
+  "− Buang Slot Tambahan": "− Remove Additional Session",
+  "Pilih masa slot tambahan": "Select an additional session time",
+  "Jumlah orang": "Number of guests",
+  "Caj tambahan RM15 seorang selepas 8 orang.": "An additional RM15 applies per guest beyond 8 guests.",
+  "*Kanak-kanak di bawah umur 5 tahun tidak dikira dalam jumlah orang.": "*Children under 5 are not included in the guest count.",
+  "Ringkasan Tempahan": "Booking Summary",
+  "Dekorasi": "Setting",
+  "Tarikh": "Date",
+  "Slot Kedua": "Second Session",
+  "Jumlah slot": "Number of sessions",
+  "Harga sesi": "Session Price",
+  "Caj tambahan": "Additional Charges",
+  "Jumlah bayaran": "Total Amount",
+  "Teruskan Tempahan": "Continue Booking",
+  "Paparan percubaan sahaja. Tempahan dan pembayaran dalam talian belum dibuka.": "Preview only. Online booking and payment are not yet open.",
+  "LANGKAH 2 DARIPADA 4": "STEP 2 OF 4",
+  "Maklumat Pelanggan": "Customer Details",
+  "Sila lengkapkan maklumat anda untuk meneruskan tempahan.": "Please complete your details to continue booking.",
+  "Nama penuh *": "Full name *",
+  "Masukkan nama penuh": "Enter your full name",
+  "Nombor WhatsApp *": "WhatsApp number *",
+  "Contoh: 0123456789": "Example: 0123456789",
+  "Alamat e-mel *": "Email address *",
+  "nama@email.com": "name@email.com",
+  "Catatan tambahan (pilihan)": "Additional notes (optional)",
+  "Sebarang permintaan khas...": "Any special requests...",
+  "Kembali": "Back",
+  "Teruskan ke Pembayaran": "Continue to Payment",
+  "LANGKAH 3 DARIPADA 4": "STEP 3 OF 4",
+  "Pembayaran Deposit": "Deposit Payment",
+  "Sila semak jumlah bayaran anda sebelum meneruskan pembayaran.": "Please review your payment amount before proceeding.",
+  "Kod voucher (pilihan)": "Voucher code (optional)",
+  "Semak voucher": "Check voucher",
+  "Jumlah tempahan": "Booking Total",
+  "Deposit setiap slot": "Deposit per session",
+  "Deposit perlu dibayar": "Deposit Due",
+  "Baki bayaran": "Remaining Balance",
+  "Tempahan hanya disahkan setelah pembayaran deposit berjaya diterima.": "Your booking is confirmed only after successful deposit payment.",
+  "Saya telah membaca, memahami dan bersetuju dengan": "I have read, understood and agree to the",
+  "Terma & Syarat Tempahan.": "Booking Terms & Conditions.",
+  "Mod ujian. FPX sahaja. Tempoh pembayaran 15 minit. Jumlah muktamad disahkan oleh server.": "Test mode. FPX only. Payment window: 15 minutes. Final amount is verified by the server.",
+  "Bayar Deposit": "Pay Deposit",
+  "Terma & Syarat Tempahan": "Booking Terms & Conditions",
+  "01. Tempahan & Deposit": "01. Booking & Deposit",
+  "Deposit sebanyak RM50 bagi setiap slot diperlukan untuk mengesahkan tempahan.": "A deposit of RM50 per session is required to confirm your booking.",
+  "02. Sesi Fotografi": "02. Photography Session",
+  "Setiap sesi fotografi berdurasi 20 minit.": "Each photography session lasts 20 minutes.",
+  "03. Caj Tambahan": "03. Additional Charges",
+  "Caj tambahan RM15 dikenakan bagi setiap orang selepas 8 orang. Kanak-kanak di bawah umur 5 tahun tidak dikira dalam jumlah orang.": "An additional RM15 applies per guest beyond 8 guests. Children under 5 are not included in the guest count.",
+  "Terma dan syarat penuh akan dikemas kini sebelum tempahan rasmi dibuka.": "Full terms and conditions will be updated before bookings officially open.",
+  "Tutup": "Close",
+  "Sila pilih dekorasi, tarikh dan masa slot pertama dahulu.": "Please select a setting, date and first session time first.",
+  "Sedang menyemak slot...": "Checking available sessions...",
+  "Gagal menyemak slot. Cuba semula.": "Unable to check sessions. Please try again.",
+  "Tiada slot tersedia atau tempahan belum dibuka.": "No sessions available or bookings are not yet open.",
+  "Tarikh tidak sah": "Invalid date",
+  " Klasik: maksimum 25 orang dengan 2 slot.": " Klasik: maximum 25 guests with 2 sessions.",
+  " Minimal: maksimum 15 orang.": " Minimal: maximum 15 guests.",
+  "Ada kod voucher?": "Have a voucher code?",
+  "Buang voucher": "Remove voucher",
+  "Pengesahan sedang dimuatkan. Sila cuba semula jika tidak muncul.": "Verification is loading. Please try again if it does not appear.",
+  "Tiada voucher dipilih.": "No voucher selected.",
+  "Sedang menyemak...": "Checking...",
+  "Voucher belum dapat disahkan.": "Voucher could not be verified.",
+  "Voucher sah. Harga asal: ": "Valid voucher. Original price: ",
+  " · Diskaun: ": " · Discount: ",
+  "Semakan voucher terganggu.": "Voucher check interrupted.",
+  "Sedang menyediakan pembayaran. Jangan tutup halaman.": "Preparing payment. Do not close this page.",
+  "Tempahan tidak dapat diproses.": "Booking could not be processed.",
+  " Cuba semula tanpa mengubah maklumat.": " Please retry without changing your details.",
+  "Sedang membawa anda ke pembayaran FPX. Jika tidak dialihkan, tekan pautan di bawah.": "Redirecting to FPX payment. If not redirected, use the link below.",
+  "Teruskan ke CHIP": "Continue to CHIP",
+  "Sambungan terganggu. Cuba semula tanpa mengubah maklumat.": "Connection interrupted. Retry without changing your details."
+};
+function tr(text) { return bookingLanguage === 'en' ? (bookingCopy[text] ?? text) : text; }
+function translateBookingControls() {
+    if (bookingLanguage !== 'en') return;
+    for (const root of document.querySelectorAll('.booking-container, #customer-step, #payment-step, #terms-modal')) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+            const node = walker.currentNode;
+            const raw = node.nodeValue;
+            const key = raw.trim().replace(/\s+/g, ' ');
+            const count = key.match(/^(\d+) (orang|slot|sesi)$/);
+            const value = bookingCopy[key] ?? (count ? count[1] + (count[2] === 'orang' ? (count[1] === '1' ? ' guest' : ' guests') : (count[1] === '1' ? ' session' : ' sessions')) : null);
+            if (value !== null) node.nodeValue = raw.replace(/\S[\s\S]*\S|\S/, value);
+        }
+        for (const el of root.querySelectorAll('[placeholder]')) el.placeholder = tr(el.placeholder);
+    }
+}
+
 async function loadBookingLanguage() {
     try {
         const {data,error} = await supabaseClient.rpc('satwo_get_booking_language');
@@ -19,6 +120,7 @@ async function loadBookingLanguage() {
     } catch (error) { console.warn('Booking language unavailable; using Malay.', error); }
     document.documentElement.lang = bookingLanguage;
     if (bookingLanguage !== 'en') return;
+    translateBookingControls();
     document.title = "SA'TWO STUDIO | Raya Collection 2027";
     const copy = {
         '.header .nav-button':'Book a Session', '.hero .eyebrow':'RAYA COLLECTION 2027',
@@ -253,7 +355,7 @@ function resetExtraSlot() {
   extraSlotContainer.hidden = true;
   extraTimeSlots.innerHTML = "";
 
-  addSlotBtn.textContent = "+ Tambah Slot";
+  addSlotBtn.textContent = tr("+ Tambah Slot");
 }
 // Paparkan butang tambah slot apabila dekorasi dan tarikh dipilih
 function updateExtraSlotSection() {
@@ -267,7 +369,7 @@ function updateExtraSlotSection() {
 // Buka atau tutup pilihan slot kedua
 addSlotBtn.addEventListener("click", () => {
   if (!deco.value || !date.value || !time.value) {
-    alert("Sila pilih dekorasi, tarikh dan masa slot pertama dahulu.");
+    alert(tr("Sila pilih dekorasi, tarikh dan masa slot pertama dahulu."));
     return;
   }
 
@@ -277,7 +379,7 @@ addSlotBtn.addEventListener("click", () => {
     hasExtraSlot = true;
       generateExtraTimeSlots();
     extraSlotContainer.hidden = false;
-    addSlotBtn.textContent = "− Buang Slot Tambahan";
+    addSlotBtn.textContent = tr("− Buang Slot Tambahan");
       collapseFirstSlot();
   }
 
@@ -374,10 +476,10 @@ function formatTimeValue(minutes) {
 // Malay date format
 
 function formatDate(value) {
-    if (!value) return "Belum dipilih";
+    if (!value) return tr("Belum dipilih");
 
     return new Date(value + "T00:00:00")
-        .toLocaleDateString("ms-MY", {
+        .toLocaleDateString(bookingLanguage === "en" ? "en-MY" : "ms-MY", {
             day: "numeric",
             month: "long",
             year: "numeric"
@@ -407,7 +509,7 @@ async function generateSlots() {
 
         return;
     }
-timeSlots.textContent = "Sedang menyemak slot...";
+timeSlots.textContent = tr("Sedang menyemak slot...");
 
 const { data: available, error } = privateTestKey
     ? await privateAvailability(deco.value.toLowerCase(), date.value)
@@ -417,7 +519,7 @@ const { data: available, error } = privateTestKey
 if (requestId !== slotRequestId) return;
 timeSlots.innerHTML = "";
 if (error || !Array.isArray(available) || !available.length) {
-    timeSlots.textContent = error ? "Gagal menyemak slot. Cuba semula." : "Tiada slot tersedia atau tempahan belum dibuka.";
+    timeSlots.textContent = error ? tr("Gagal menyemak slot. Cuba semula.") : tr("Tiada slot tersedia atau tempahan belum dibuka.");
     updateSummary(); return;
 }
 const grid = document.createElement("div"); grid.className = "slot-grid";
@@ -443,7 +545,7 @@ timeSlots.appendChild(grid);
     note.className = "booking-note";
 
     note.textContent =
-        "Setiap sesi fotografi berdurasi 20 minit.";
+        tr("Setiap sesi fotografi berdurasi 20 minit.");
 
     timeSlots.appendChild(note);
 }
@@ -471,7 +573,7 @@ function calculatePrice() {
 
     const slotCount = hasExtraSlot && extraSlotTime ? 2 : 1;
     document.getElementById("summary-slot-count").textContent =
-    (time.value ? slotCount : 0) + " slot";
+    (time.value ? slotCount : 0) + (bookingLanguage === "en" ? " sessions" : " slot");
 
 const totalSessionPrice = sessionPrice * slotCount;
 
@@ -485,11 +587,11 @@ const total = totalSessionPrice + additionalPrice;
         formatMoney(total);
 
     summaryPax.textContent =
-    guestCount + " orang";
+    guestCount + (bookingLanguage === "en" ? (guestCount === 1 ? " guest" : " guests") : " orang");
 
 basePrice.textContent =
     formatMoney(totalSessionPrice) +
-    " (" + slotCount + " slot)";
+    " (" + slotCount + (bookingLanguage === "en" ? (slotCount === 1 ? " session)" : " sessions)") : " slot)");
 }
 
 // Update booking summary
@@ -498,12 +600,12 @@ let refreshPaymentOnBookingChange = () => {};
 function updateSummary() {
 
     summaryDeco.textContent =
-        deco.value || "Belum dipilih";
+        deco.value || tr("Belum dipilih");
 
     summaryDate.textContent =
         date.checkValidity()
             ? formatDate(date.value)
-            : "Tarikh tidak sah";
+            : tr("Tarikh tidak sah");
 
     if (time.value) {
 
@@ -519,7 +621,7 @@ function updateSummary() {
     } else {
 
         summaryTime.textContent =
-            "Belum dipilih";
+            tr("Belum dipilih");
     }
 
     document.querySelectorAll(".select-button")
@@ -546,7 +648,7 @@ if (extraTimeSummary) {
 
         extraRow.style.display = "";
     } else {
-        extraTimeSummary.textContent = "Belum dipilih";
+        extraTimeSummary.textContent = tr("Belum dipilih");
         extraRow.style.display = "none";
     }
 }
@@ -615,10 +717,10 @@ function updatePaxOptions() {
 
   if (deco.value === "Klasik") {
     note.textContent =
-      " Klasik: maksimum 25 orang dengan 2 slot.";
+      tr(" Klasik: maksimum 25 orang dengan 2 slot.");
   } else if (deco.value === "Minimal") {
     note.textContent =
-      " Minimal: maksimum 15 orang.";
+      tr(" Minimal: maksimum 15 orang.");
   } else {
     note.textContent = "";
   }
@@ -760,7 +862,7 @@ function updatePaymentSummary() {
     const balance = bookingTotal - deposit;
 
     document.getElementById("payment-slots")
-        .textContent = slotCount + " sesi";
+        .textContent = slotCount + (bookingLanguage === "en" ? (slotCount === 1 ? " session" : " sessions") : " sesi");
 
     document.getElementById("payment-total")
         .textContent = formatMoney(bookingTotal);
@@ -843,7 +945,7 @@ if (voucherGroup && paymentSummaryBox) {
     const disclosure = document.createElement('details');
     disclosure.style.cssText = 'margin: 14px 0 18px; font-size: 0.9rem;';
     const label = document.createElement('summary');
-    label.textContent = 'Ada kod voucher?';
+    label.textContent = tr("Ada kod voucher?");
     label.style.cssText = 'cursor:pointer; color: #62664e; padding: 6px 0;';
     disclosure.append(label);
     paymentSummaryBox.after(disclosure);
@@ -851,7 +953,7 @@ if (voucherGroup && paymentSummaryBox) {
     voucherGroup.style.marginTop = '10px';
     const remove = document.createElement('button');
     remove.type = 'button';
-    remove.textContent = 'Buang voucher';
+    remove.textContent = tr("Buang voucher");
     remove.style.cssText = 'background:none;border:0;text-decoration:underline;cursor:pointer;color:#62664e;padding:6px 0;';
     voucherGroup.append(remove);
     remove.addEventListener('click', () => {
@@ -868,7 +970,7 @@ let lastPayload = "", requestKey = "";
 const checkoutMessage = document.getElementById("checkout-message");
 function initTurnstile() {
     if (widgetId !== null) return;
-    if (!window.turnstile) { checkoutMessage.textContent = "Pengesahan sedang dimuatkan. Sila cuba semula jika tidak muncul."; setTimeout(() => { if (!paymentStep.hidden && window.turnstile) initTurnstile(); }, 1500); return; }
+    if (!window.turnstile) { checkoutMessage.textContent = tr("Pengesahan sedang dimuatkan. Sila cuba semula jika tidak muncul."); setTimeout(() => { if (!paymentStep.hidden && window.turnstile) initTurnstile(); }, 1500); return; }
     widgetId = window.turnstile.render("#turnstile-widget", {
         sitekey: "0x4AAAAAAGdlSQzwEhPiJvlj", action: "booking",
         callback: token => {securityToken = token; updateDepositButton();},
@@ -896,19 +998,19 @@ document.getElementById("check-voucher").onclick = async () => {
     updatePaymentSummary(); updateDepositButton();
     const message = document.getElementById("voucher-message");
     const code = voucherInput.value.trim().toUpperCase();
-    if (!code) {message.textContent = "Tiada voucher dipilih."; return;}
+    if (!code) {message.textContent = tr("Tiada voucher dipilih."); return;}
     const signature = voucherSignature(), seq = ++voucherSequence;
     message.closest("details")?.setAttribute("open", "");
-    message.textContent = "Sedang menyemak...";
+    message.textContent = tr("Sedang menyemak...");
     try {
         const {data,error} = await supabaseClient.rpc("preview_booking_voucher", {p_code:code,p_deco:deco.value.toLowerCase(),p_date:date.value,p_pax:Number(pax.value),p_slot_count:hasExtraSlot && extraSlotTime ? 2 : 1});
         if (seq !== voucherSequence || signature !== voucherSignature()) return;
-        if (error || data?.valid !== true) {message.textContent = data?.message || "Voucher belum dapat disahkan."; return;}
+        if (error || data?.valid !== true) {message.textContent = (bookingLanguage === "en" ? tr("Voucher belum dapat disahkan.") : data?.message || tr("Voucher belum dapat disahkan.")); return;}
         for (const [id,amount] of [["payment-total",data.total_amount],["payment-deposit",data.deposit_amount],["payment-balance",data.balance_after_deposit]]) document.getElementById(id).textContent = formatMoney(Number(amount));
         voucherApproved = signature;
-        message.textContent = "Voucher sah. Harga asal: " + formatMoney(Number(data.subtotal)) + " · Diskaun: " + formatMoney(Number(data.discount_amount));
+        message.textContent = tr("Voucher sah. Harga asal: ") + formatMoney(Number(data.subtotal)) + tr(" · Diskaun: ") + formatMoney(Number(data.discount_amount));
         updateDepositButton();
-    } catch {if (seq === voucherSequence) message.textContent = "Semakan voucher terganggu.";}
+    } catch {if (seq === voucherSequence) message.textContent = tr("Semakan voucher terganggu.");}
 };
 payDepositBtn.addEventListener("click", async () => {
     validateCustomerForm(); updateContinueButton();
@@ -919,11 +1021,11 @@ payDepositBtn.addEventListener("click", async () => {
     const serialized = JSON.stringify(payload);
     if (lastPayload !== serialized) {requestKey = crypto.randomUUID(); lastPayload = serialized;}
     submitting = true; updateDepositButton(); backToCustomerBtn.disabled = true;
-    checkoutMessage.textContent = "Sedang menyediakan pembayaran. Jangan tutup halaman.";
+    checkoutMessage.textContent = tr("Sedang menyediakan pembayaran. Jangan tutup halaman.");
     try {
         const response = await fetch(SUPABASE_URL + "/functions/v1/customer-create-booking", {method:"POST",headers:{"Content-Type":"application/json",apikey:SUPABASE_KEY,...(privateTestKey ? {"x-private-test-key":privateTestKey} : {})},body:JSON.stringify({...payload,idempotency_key:requestKey,turnstile_token:securityToken}),signal:AbortSignal.timeout(45000)});
         const result = await response.json();
-        if (!response.ok || result.success !== true) {checkoutMessage.textContent = (result.message || "Tempahan tidak dapat diproses.") + (result.retry_same_request ? " Cuba semula tanpa mengubah maklumat." : ""); return;}
+        if (!response.ok || result.success !== true) {checkoutMessage.textContent = ((bookingLanguage === "en" ? tr("Tempahan tidak dapat diproses.") : result.message || tr("Tempahan tidak dapat diproses."))) + (result.retry_same_request ? tr(" Cuba semula tanpa mengubah maklumat.") : ""); return;}
         const checkout = new URL(result.checkout_url);
         if (checkout.protocol !== "https:" || checkout.hostname !== "gate.chip-in.asia" || checkout.port || checkout.username || checkout.password) throw new Error("Invalid checkout");
         for (const [id,amount] of [["payment-total",result.total_amount],["payment-deposit",result.deposit_amount],["payment-balance",result.balance_after_deposit]]) {
@@ -931,9 +1033,9 @@ payDepositBtn.addEventListener("click", async () => {
         }
         if (!/^[a-f0-9]{64}$/.test(result.confirmation_token || "")) throw new Error("Missing confirmation token");
         sessionStorage.setItem("satwo_confirmation_token", result.confirmation_token);
-        checkoutMessage.textContent = "Sedang membawa anda ke pembayaran FPX. Jika tidak dialihkan, tekan pautan di bawah.";
-        const link = document.createElement("a"); link.href = checkout.href; link.className = "primary-button"; link.textContent = "Teruskan ke CHIP"; checkoutMessage.append(document.createElement("br"),link);
+        checkoutMessage.textContent = tr("Sedang membawa anda ke pembayaran FPX. Jika tidak dialihkan, tekan pautan di bawah.");
+        const link = document.createElement("a"); link.href = checkout.href; link.className = "primary-button"; link.textContent = tr("Teruskan ke CHIP"); checkoutMessage.append(document.createElement("br"),link);
         window.location.assign(checkout.href);
-    } catch {checkoutMessage.textContent = "Sambungan terganggu. Cuba semula tanpa mengubah maklumat.";}
+    } catch {checkoutMessage.textContent = tr("Sambungan terganggu. Cuba semula tanpa mengubah maklumat.");}
     finally {submitting = false; securityToken = ""; backToCustomerBtn.disabled = false; if (widgetId !== null) window.turnstile.reset(widgetId); updateDepositButton();}
 });
