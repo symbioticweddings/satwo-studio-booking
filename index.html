@@ -39,14 +39,16 @@
     .gallery-trigger { position:relative; display:block; width:100%; height:100%; padding:0; border:0; background:transparent; cursor:zoom-in; }
     .gallery-trigger img { display:block; width:100%; height:100%; object-fit:cover; }
     .gallery-trigger .gallery-count { position:absolute; bottom:12px; right:12px; background:rgba(30,30,25,.75); color:white; padding:7px 10px; border-radius:4px; font-size:12px; letter-spacing:0; }
-    #backdrop-lightbox { box-sizing:border-box; width:min(94vw,1000px); max-height:94dvh; padding:16px; border:0; border-radius:10px; background:#24251f; color:#fff; overflow:auto; }
+    #backdrop-lightbox { position:fixed; inset:0; margin:auto; box-sizing:border-box; width:min(94vw,1000px); max-height:94dvh; padding:16px; border:0; border-radius:10px; background:#24251f; color:#fff; overflow:auto; }
     #backdrop-lightbox::backdrop { background:rgba(0,0,0,.85); }
     #backdrop-lightbox .gallery-header,#backdrop-lightbox .gallery-controls { display:flex; align-items:center; justify-content:space-between; gap:12px; }
     #backdrop-lightbox h2 { font-size:18px; margin:0; color:inherit; }
     #backdrop-lightbox button { border:1px solid #aaa; border-radius:50%; background:transparent; color:white; width:42px; height:42px; flex-shrink:0; cursor:pointer; font-size:22px; }
     #backdrop-lightbox button:disabled { opacity:.3; cursor:default; }
-    #backdrop-lightbox .gallery-stage { height:min(65dvh,650px); display:grid; place-items:center; margin:12px 0; touch-action:pan-y pinch-zoom; }
-    #backdrop-lightbox img { width:100%; height:100%; min-height:0; object-fit:contain; }
+    #backdrop-lightbox .gallery-stage { height:min(65dvh,650px); display:grid; place-items:center; margin:12px 0; touch-action:pan-y pinch-zoom; position:relative; grid-template: minmax(0,1fr) / minmax(0,1fr); user-select:none; cursor:grab; }
+    #backdrop-lightbox .gallery-stage:active { cursor:grabbing; }
+    #backdrop-lightbox .gallery-status { position:absolute; bottom:8px; background:#24251f; padding:6px 10px; border-radius:4px; }
+    #backdrop-lightbox img { grid-area:1/1; -webkit-user-drag:none; width:100%; height:100%; min-height:0; object-fit:contain; }
     #backdrop-lightbox img[hidden] { display:none; }
     #backdrop-lightbox .gallery-status:empty { display:none; }
     </style>
@@ -482,7 +484,7 @@ class="primary-button" disabled>
     <span>© 2027 sa'two studio. Hak cipta terpelihara.</span>
 </footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="script.js?v=29g4gallery2" defer></script>
+<script src="script.js?v=29g4gallery3" defer></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
 
 <dialog id="backdrop-lightbox" aria-labelledby="gallery-title">

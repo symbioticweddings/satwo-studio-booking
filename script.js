@@ -286,35 +286,57 @@ function openBackdropGallery(name,paths,trigger) {
     const img=dialog.querySelector('img'), status=dialog.querySelector('.gallery-status');
     const prev=dialog.querySelector('.gallery-prev'), next=dialog.querySelector('.gallery-next');
     const close=dialog.querySelector('.gallery-close'), counter=dialog.querySelector('.gallery-position');
-    const en=bookingLanguage==='en'; let index=0, version=0, touch=null;
+    const en=bookingLanguage==='en'; let index=0, version=0, drag=null;
+    const cache=new Map();
+    const wrap=i=>(i+paths.length)%paths.length;
     dialog.querySelector('h2').textContent=name;
     close.setAttribute('aria-label',en?'Close gallery':'Tutup galeri');
     prev.setAttribute('aria-label',en?'Previous image':'Gambar sebelumnya');
     next.setAttribute('aria-label',en?'Next image':'Gambar seterusnya');
+    function preload(i){
+        i=wrap(i);
+        if(cache.has(i)) return cache.get(i);
+        const task=(async()=>{
+            let url;
+            if(i===0 && trigger.querySelector('img')?.src) url=trigger.querySelector('img').src;
+            else {
+                const {data,error}=await supabaseClient.storage.from('studio-backdrops').createSignedUrl(paths[i],3600);
+                if(error || !data?.signedUrl) throw new Error('Image unavailable');
+                url=data.signedUrl;
+            }
+            const picture=new Image(); picture.src=url;
+            await picture.decode(); return picture;
+        })();
+        cache.set(i,task);
+        task.catch(()=>{if(cache.get(i)===task)cache.delete(i);});
+        return task;
+    }
     async function render(){
-        const token=++version; img.hidden=true; img.removeAttribute('src');
+        const token=++version, current=index;
         status.textContent=en?'Loading image…':'Memuatkan gambar…';
         counter.textContent=`${index+1} / ${paths.length}`;
-        prev.disabled=index===0; next.disabled=index===paths.length-1;
+        prev.disabled=next.disabled=paths.length<2;
         try {
-            const {data,error}=await supabaseClient.storage.from('studio-backdrops').createSignedUrl(paths[index],3600);
-            if(token!==version || !dialog.open) return;
-            if(error || !data?.signedUrl) throw new Error('Image unavailable');
-            img.onload=()=>{if(token===version && dialog.open){img.hidden=false;status.textContent='';}};
-            img.onerror=()=>{if(token===version) status.textContent=en?'Image unavailable':'Gambar tidak tersedia';};
-            img.alt=name+' — '+(index+1); img.src=data.signedUrl;
-        } catch {if(token===version && dialog.open) status.textContent=en?'Image unavailable':'Gambar tidak tersedia';}
+            const picture=await preload(current);
+            if(token!==version || !dialog.open)return;
+            img.src=picture.src; img.alt=name+' — '+(current+1); img.hidden=false; status.textContent='';
+            if(!matchMedia('(prefers-reduced-motion: reduce)').matches) img.animate([{opacity:.65},{opacity:1}],{duration:150});
+        } catch {if(token===version && dialog.open){img.hidden=true;status.textContent=en?'Image unavailable':'Gambar tidak tersedia';}}
+        if(token===version && dialog.open && paths.length>1){
+            void preload(current+1).catch(()=>{}); void preload(current-1).catch(()=>{});
+        }
     }
-    function move(dir){const target=index+dir;if(target>=0 && target<paths.length){index=target;void render();}}
+    function move(dir){if(paths.length>1){index=wrap(index+dir);void render();}}
     prev.onclick=()=>move(-1);next.onclick=()=>move(1);close.onclick=()=>dialog.close();
     dialog.onclick=e=>{if(e.target===dialog)dialog.close();};
     dialog.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowLeft'?-1:1);}};
     const stage=dialog.querySelector('.gallery-stage');
-    stage.ontouchstart=e=>{touch=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY]:null;};
-    stage.ontouchend=e=>{if(!touch)return;const dx=e.changedTouches[0].clientX-touch[0],dy=e.changedTouches[0].clientY-touch[1];touch=null;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))move(dx<0?1:-1);};
-    stage.ontouchcancel=()=>{touch=null;};
+    stage.ondragstart=e=>e.preventDefault();
+    stage.onpointerdown=e=>{if(!e.isPrimary || e.button!==0)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};stage.setPointerCapture(e.pointerId);};
+    stage.onpointerup=e=>{if(!drag || drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag=null;if(Math.abs(dx)>40 && Math.abs(dx)>Math.abs(dy))move(dx<0?1:-1);};
+    stage.onpointercancel=stage.onlostpointercapture=()=>{drag=null;};
     const oldOverflow=document.body.style.overflow;
-    dialog.onclose=()=>{version++;img.removeAttribute('src');img.hidden=true;document.body.style.overflow=oldOverflow;trigger.focus({preventScroll:true});};
+    dialog.onclose=()=>{version++;drag=null;cache.clear();img.removeAttribute('src');img.hidden=true;document.body.style.overflow=oldOverflow;trigger.focus({preventScroll:true});};
     dialog.showModal();document.body.style.overflow='hidden';close.focus();void render();
 }
 async function loadPublishedCollections() {
