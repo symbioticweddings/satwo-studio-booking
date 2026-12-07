@@ -281,6 +281,42 @@ function setupCollectionCarousel() {
     window.addEventListener('resize',update); if(typeof ResizeObserver!=='undefined') new ResizeObserver(update).observe(grid);
     update();
 }
+function openBackdropGallery(name,paths,trigger) {
+    const dialog=document.getElementById('backdrop-lightbox');
+    const img=dialog.querySelector('img'), status=dialog.querySelector('.gallery-status');
+    const prev=dialog.querySelector('.gallery-prev'), next=dialog.querySelector('.gallery-next');
+    const close=dialog.querySelector('.gallery-close'), counter=dialog.querySelector('.gallery-position');
+    const en=bookingLanguage==='en'; let index=0, version=0, touch=null;
+    dialog.querySelector('h2').textContent=name;
+    close.setAttribute('aria-label',en?'Close gallery':'Tutup galeri');
+    prev.setAttribute('aria-label',en?'Previous image':'Gambar sebelumnya');
+    next.setAttribute('aria-label',en?'Next image':'Gambar seterusnya');
+    async function render(){
+        const token=++version; img.hidden=true; img.removeAttribute('src');
+        status.textContent=en?'Loading image…':'Memuatkan gambar…';
+        counter.textContent=`${index+1} / ${paths.length}`;
+        prev.disabled=index===0; next.disabled=index===paths.length-1;
+        try {
+            const {data,error}=await supabaseClient.storage.from('studio-backdrops').createSignedUrl(paths[index],3600);
+            if(token!==version || !dialog.open) return;
+            if(error || !data?.signedUrl) throw new Error('Image unavailable');
+            img.onload=()=>{if(token===version && dialog.open){img.hidden=false;status.textContent='';}};
+            img.onerror=()=>{if(token===version) status.textContent=en?'Image unavailable':'Gambar tidak tersedia';};
+            img.alt=name+' — '+(index+1); img.src=data.signedUrl;
+        } catch {if(token===version && dialog.open) status.textContent=en?'Image unavailable':'Gambar tidak tersedia';}
+    }
+    function move(dir){const target=index+dir;if(target>=0 && target<paths.length){index=target;void render();}}
+    prev.onclick=()=>move(-1);next.onclick=()=>move(1);close.onclick=()=>dialog.close();
+    dialog.onclick=e=>{if(e.target===dialog)dialog.close();};
+    dialog.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowLeft'?-1:1);}};
+    const stage=dialog.querySelector('.gallery-stage');
+    stage.ontouchstart=e=>{touch=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY]:null;};
+    stage.ontouchend=e=>{if(!touch)return;const dx=e.changedTouches[0].clientX-touch[0],dy=e.changedTouches[0].clientY-touch[1];touch=null;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))move(dx<0?1:-1);};
+    stage.ontouchcancel=()=>{touch=null;};
+    const oldOverflow=document.body.style.overflow;
+    dialog.onclose=()=>{version++;img.removeAttribute('src');img.hidden=true;document.body.style.overflow=oldOverflow;trigger.focus({preventScroll:true});};
+    dialog.showModal();document.body.style.overflow='hidden';close.focus();void render();
+}
 async function loadPublishedCollections() {
     const grid = document.getElementById('published-collections');
     const en = bookingLanguage === 'en';
@@ -318,12 +354,17 @@ async function loadPublishedCollections() {
                 content.append(node('span','price',en?'Booking not available yet':'Tempahan belum tersedia'));
             }
             card.append(image,content); grid.append(card);
-            if (!item.coming_soon && typeof item.image_path === 'string' && item.image_path.startsWith(id+'/')) {
-                void supabaseClient.storage.from('studio-backdrops').createSignedUrl(item.image_path,3600).then(({data,error})=>{
+            const validPath = path => typeof path === 'string' && path.startsWith(id+'/') && /^[A-Za-z0-9_-]{1,150}\.(jpg|jpeg|png|webp)$/.test(path.slice(id.length+1));
+            const paths = [...new Set([item.image_path,...(Array.isArray(item.images)?item.images:[])].filter(validPath))].slice(0,6);
+            if (!item.coming_soon && paths.length) {
+                void supabaseClient.storage.from('studio-backdrops').createSignedUrl(paths[0],3600).then(({data,error})=>{
                     if(error || !data?.signedUrl) return;
                     const img=node('img',''); img.alt=name; img.loading='lazy';
-                    img.style.cssText='width:100%;height:100%;object-fit:cover;';
-                    img.addEventListener('load',()=>image.replaceChildren(img),{once:true});
+                    const trigger=node('button','gallery-trigger'); trigger.type='button';
+                    trigger.setAttribute('aria-label',(en?'View gallery: ':'Lihat galeri: ')+name);
+                    trigger.append(img,node('span','gallery-count',(en?'View gallery':'Lihat galeri')+' · '+paths.length));
+                    trigger.onclick=()=>openBackdropGallery(name,paths,trigger);
+                    img.addEventListener('load',()=>image.replaceChildren(trigger),{once:true});
                     img.src=data.signedUrl;
                 }).catch(()=>{});
             }
