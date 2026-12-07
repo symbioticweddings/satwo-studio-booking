@@ -1,16 +1,21 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 const db=createClient('https://llqzgseaxhrgpihphhcq.supabase.co','sb_publishable_gzfwRj5_LJn7PPUCCQsmLw_4z7tymZt',{auth:{persistSession:true,storageKey:"satwo-admin-session",autoRefreshToken:true,detectSessionInUrl:false}});
 const $=id=>document.getElementById(id);let factorId=null,busy=false;
-function show(id){$('sessionLoading').hidden=true;document.body.classList.toggle('dashboard',id==='ready');if(id==='ready'){navigate(0);$('logoutSlot').append($('logout'));}else{clearLanguageSettings();clearReport();clearOverview();clearBookings();clearSchedule();clearPayments();clearShooters();clearFrames();clearVouchers();document.querySelector('main').insertBefore($('logout'),document.querySelector('footer'));}for(const x of ['login','mfa','ready'])$(x).hidden=x!==id;$('logout').hidden=id==='login';$('qr').hidden=true;$('otp').value='';}
+const navKey='satwo-admin-navigation-v1';
+function readNav(){try{const v=JSON.parse(sessionStorage.getItem(navKey)||'null');if(v&&Number.isInteger(v.page)&&v.page>=0&&v.page<=8)return {page:v.page,sub:v.page===8&&['general','appearance','backdrops','language'].includes(v.sub)?v.sub:''};}catch{}return {page:0,sub:''};}
+function saveNav(page,sub=''){try{sessionStorage.setItem(navKey,JSON.stringify({page,sub}));}catch{}}
+function clearNav(){try{sessionStorage.removeItem(navKey);}catch{}}
+async function restoreNav(a,route){navigate(route.page);const loaders=[loadOverview,()=>loadBookings(0),loadSchedule,loadPayments,loadShooters,loadFrames,loadVouchers,loadReport,()=>loadLanguageSettings(a,route.sub)];await loaders[route.page]();if(route.page!==0){try{const {data,error}=await db.rpc('get_studio_dashboard');if(!error&&data&&!$('ready').hidden){const state=data.booking_enabled===true?tr('BUKA'):data.booking_enabled===false?tr('TUTUP'):'—';$('bookingStatus').textContent='Public booking: '+state;$('systemBooking').textContent='Booking: '+state;}}catch{}}}
+function show(id){$('sessionLoading').hidden=true;document.body.classList.toggle('dashboard',id==='ready');if(id==='ready'){$('logoutSlot').append($('logout'));}else{clearLanguageSettings();clearReport();clearOverview();clearBookings();clearSchedule();clearPayments();clearShooters();clearFrames();clearVouchers();document.querySelector('main').insertBefore($('logout'),document.querySelector('footer'));}for(const x of ['login','mfa','ready'])$(x).hidden=x!==id;$('logout').hidden=id==='login';$('qr').hidden=true;$('otp').value='';}
 function message(s){$('message').textContent=s;}
 async function access(){const {data,error}=await db.rpc('get_studio_admin_access');if(error||data?.authorized!==true)throw Error('Akses admin tidak dibenarkan.');return data;}
-async function reset(){await db.auth.signOut({scope:'local'});factorId=null;$('qr').removeAttribute('src');$('password').value='';show('login');}
+async function reset(){clearNav();await db.auth.signOut({scope:'local'});factorId=null;$('qr').removeAttribute('src');$('password').value='';show('login');}
 async function run(fn){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);message('');try{await fn();}catch(e){message(e.message||'Permintaan gagal. Sila cuba semula.');}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);}}
-async function ready(){const a=await access();if(a.mfa_verified!==true)throw Error('MFA belum disahkan.');try{const settings=await frameRpc('satwo_get_language_settings');applyAdminLanguage(settings?.admin_language);}catch(e){applyAdminLanguage('ms');message('Tetapan bahasa gagal dimuatkan.');}show('ready');$('qr').removeAttribute('src');$('role').textContent='Role: '+a.role;await loadOverview();}
-$('loginForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});$('password').value='';if(error)throw Error('Log masuk gagal. Semak e-mel dan kata laluan.');try{await access();const {data,error}=await db.auth.mfa.listFactors();if(error)throw Error('Semakan MFA gagal.');const existing=data.totp.find(f=>f.status==='verified');show('mfa');if(existing){factorId=existing.id;$('instruction').textContent='Masukkan kod daripada aplikasi Authenticator.';}else{for(const f of data.all.filter(f=>f.factor_type==='totp'&&f.status==='unverified')){const r=await db.auth.mfa.unenroll({factorId:f.id});if(r.error)throw Error('Setup MFA lama tidak dapat dibersihkan.');}const r=await db.auth.mfa.enroll({factorType:'totp',issuer:"sa'two studio"});if(r.error)throw Error('Setup MFA gagal.');factorId=r.data.id;const qr=r.data.totp.qr_code;if(!qr.startsWith('data:image/svg+xml'))throw Error('Format QR tidak sah.');$('qr').src=qr;$('qr').hidden=false;$('instruction').textContent='Scan QR ini dengan Google Authenticator, kemudian masukkan kod enam digit.';}}catch(err){await reset();throw err;}});});
+async function ready(){const a=await access();if(a.mfa_verified!==true)throw Error('MFA belum disahkan.');try{const settings=await frameRpc('satwo_get_language_settings');applyAdminLanguage(settings?.admin_language);}catch(e){applyAdminLanguage('ms');message('Tetapan bahasa gagal dimuatkan.');}show('ready');$('qr').removeAttribute('src');$('role').textContent='Role: '+a.role;const route=readNav();try{await restoreNav(a,route);}catch(e){message(e.message||'Unable to load page.');}}
+$('loginForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{clearNav();const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});$('password').value='';if(error)throw Error('Log masuk gagal. Semak e-mel dan kata laluan.');try{await access();const {data,error}=await db.auth.mfa.listFactors();if(error)throw Error('Semakan MFA gagal.');const existing=data.totp.find(f=>f.status==='verified');show('mfa');if(existing){factorId=existing.id;$('instruction').textContent='Masukkan kod daripada aplikasi Authenticator.';}else{for(const f of data.all.filter(f=>f.factor_type==='totp'&&f.status==='unverified')){const r=await db.auth.mfa.unenroll({factorId:f.id});if(r.error)throw Error('Setup MFA lama tidak dapat dibersihkan.');}const r=await db.auth.mfa.enroll({factorType:'totp',issuer:"sa'two studio"});if(r.error)throw Error('Setup MFA gagal.');factorId=r.data.id;const qr=r.data.totp.qr_code;if(!qr.startsWith('data:image/svg+xml'))throw Error('Format QR tidak sah.');$('qr').src=qr;$('qr').hidden=false;$('instruction').textContent='Scan QR ini dengan Google Authenticator, kemudian masukkan kod enam digit.';}}catch(err){await reset();throw err;}});});
 $('mfaForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{if(!factorId)throw Error('Sila log masuk semula.');const code=$('otp').value.trim();$('otp').value='';const {error}=await db.auth.mfa.challengeAndVerify({factorId,code});if(error)throw Error('Kod tidak sah atau tamat tempoh. Cuba kod baharu.');try{await ready();}catch(err){await reset();throw err;}});});
 $('logout').addEventListener('click',()=>run(async()=>{await reset();}));
-db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){factorId=null;$('qr').removeAttribute('src');show('login');}});
+db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){clearNav();factorId=null;$('qr').removeAttribute('src');show('login');}});
 
 
 let adminLanguage='ms';
@@ -24,7 +29,7 @@ for(const root of document.querySelectorAll('.nav,#overview,#logout,#bookingsPan
 function applyAdminLanguage(value){adminLanguage=value==='en'?'en':'ms';document.documentElement.lang=adminLanguage;$('searchBooking').placeholder=tr('Nama, telefon, no. tempahan');for(const [node,key] of staticLanguageNodes)if(node.isConnected)node.nodeValue=tr(key)+(key.endsWith('·')?' ':'');}
 
 const pages=['Dashboard','Tempahan','Jadual & Slot','Pembayaran','Shooter & Staff','Tempahan Frame','Voucher & Promosi','Laporan','Tetapan Studio'];
-function navigate(i){clearLanguageSettings();clearReport();$('pageTitle').textContent=i===0?tr('Selamat datang, Admin'):tr(pages[i]);$('moduleTitle').textContent=tr(pages[i]);$('overview').hidden=i!==0;$('module').hidden=i<7;$('module').querySelector('p').hidden=i===7;$('voucherPanel').hidden=i!==6;if(i!==6)clearVouchers();$('framePanel').hidden=i!==5;if(i!==5)clearFrames();$('shooterPanel').hidden=i!==4;if(i!==4)clearShooters();$('paymentPanel').hidden=i!==3;if(i!==3)clearPayments();$('schedulePanel').hidden=i!==2;if(i!==2)clearSchedule();$('bookingsPanel').hidden=i!==1;if(i!==1)clearBookings();document.querySelectorAll('.nav').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.page)===i)));}
+function navigate(i){saveNav(i);clearLanguageSettings();clearReport();$('pageTitle').textContent=i===0?tr('Selamat datang, Admin'):tr(pages[i]);$('moduleTitle').textContent=tr(pages[i]);$('overview').hidden=i!==0;$('module').hidden=i<7;$('module').querySelector('p').hidden=i===7;$('voucherPanel').hidden=i!==6;if(i!==6)clearVouchers();$('framePanel').hidden=i!==5;if(i!==5)clearFrames();$('shooterPanel').hidden=i!==4;if(i!==4)clearShooters();$('paymentPanel').hidden=i!==3;if(i!==3)clearPayments();$('schedulePanel').hidden=i!==2;if(i!==2)clearSchedule();$('bookingsPanel').hidden=i!==1;if(i!==1)clearBookings();document.querySelectorAll('.nav').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.page)===i)));}
 document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>run(async()=>{try{const a=await access();if(a.mfa_verified!==true)throw Error('MFA diperlukan.');navigate(Number(b.dataset.page));if(Number(b.dataset.page)===0)await loadOverview();if(Number(b.dataset.page)===1)await loadBookings(0);if(Number(b.dataset.page)===2)await loadSchedule();if(Number(b.dataset.page)===3)await loadPayments();if(Number(b.dataset.page)===4)await loadShooters();if(Number(b.dataset.page)===5)await loadFrames();if(Number(b.dataset.page)===6)await loadVouchers();if(Number(b.dataset.page)===7)await loadReport();if(Number(b.dataset.page)===8)await loadLanguageSettings(a);}catch(e){await reset();throw e;}})));
 
 const money=v=>new Intl.NumberFormat('ms-MY',{style:'currency',currency:'MYR'}).format(Number(v));
@@ -398,7 +403,7 @@ async function loadReport(){
 
 // 22B: owner-controlled language preferences; translations are introduced separately.
 function clearLanguageSettings(){ $('languageSettingsBody')?.remove(); }
-async function loadLanguageSettings(a){
+async function loadLanguageSettings(a,restoreSub=''){
  clearLanguageSettings();
  const panel=$('module');panel.querySelector('p').hidden=true;
  const body=sh_se('div','',panel);body.id='languageSettingsBody';
@@ -418,6 +423,8 @@ async function loadLanguageSettings(a){
  ['Pengguna & akses','Users & Permissions','Akses owner, admin dan staff','Owner, admin and staff access','M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z M9 12l2 2 4-4']];
  const language=sh_se('details','',body,'settings-language');
  const summary=sh_se('summary',tr('Bahasa & Lokalisasi'),language);
+ language.addEventListener('toggle',()=>{if(body.isConnected&&!language.hidden)saveNav(8,language.open?'language':'');});
+ if(restoreSub==='language')language.open=true;
  for(const [i,item] of items.entries()){
   const active=i===7||([0,1,2].includes(i)&&a.role==='owner');
   const tile=sh_se(active?'button':'div','',grid,'settings-tile');
@@ -452,13 +459,15 @@ async function loadLanguageSettings(a){
    }catch(err){status.textContent=tr('Gagal menyimpan: ')+err.message;}finally{admin.disabled=booking.disabled=false;}
   });};
  }catch(err){status.textContent=tr('Gagal memuatkan tetapan: ')+err.message;}
+ if(body.isConnected&&a.role==='owner'){const openers={general:openGeneralSettings,appearance:openAppearance,backdrops:openBackdrops};if(Object.hasOwn(openers,restoreSub))await openers[restoreSub](body,grid,language,copy);}
 }
 
 async function openGeneralSettings(body,grid,language,copy){
+ saveNav(8,'general');
  if(body.querySelector('.general-settings'))return;
  grid.hidden=true;language.hidden=true;
  const panel=sh_se('section','',body,'general-settings');
- const back=sh_se('button',copy('‹ Kembali','‹ Back to settings'),panel,'general-back');back.type='button';back.onclick=()=>{panel.remove();grid.hidden=false;language.hidden=false;};
+ const back=sh_se('button',copy('‹ Kembali','‹ Back to settings'),panel,'general-back');back.type='button';back.onclick=()=>{panel.remove();grid.hidden=false;language.hidden=false;saveNav(8,language.open?'language':'');};
  sh_se('h2',copy('Tetapan umum','General Settings'),panel);
  const status=sh_se('p',copy('Memuatkan…','Loading…'),panel,'general-status');status.setAttribute('role','status');
  try{
@@ -488,11 +497,12 @@ async function openGeneralSettings(body,grid,language,copy){
 }
 
 async function openAppearance(body,grid,language,copy){
+ saveNav(8,'appearance');
  if(body.querySelector('.appearance-editor'))return;
  grid.hidden=true;language.hidden=true;
  const panel=sh_se('section','',body,'appearance-editor');
  const back=sh_se('button',copy('‹ Kembali','‹ Back to settings'),panel,'general-back');
- back.type='button';back.onclick=()=>{panel.remove();grid.hidden=false;language.hidden=false;};
+ back.type='button';back.onclick=()=>{panel.remove();grid.hidden=false;language.hidden=false;saveNav(8,language.open?'language':'');};
  sh_se('h2',copy('Penampilan website','Website Appearance'),panel);
  const status=sh_se('p',copy('Memuatkan…','Loading…'),panel);status.setAttribute('role','status');
  try{
@@ -588,17 +598,18 @@ async function openAppearance(body,grid,language,copy){
  async function action(fn){busy=true;render();status.textContent=copy('Memproses…','Working…');try{await fn();status.textContent=copy('Berjaya.','Success.');}catch(e){status.textContent=e.message;state.textContent=e.message;alert(copy('Operasi gagal: ','Operation failed: ')+e.message);}finally{busy=false;render();}}
  save.onclick=()=>action(async()=>{const payload=structuredClone(working);const r=await frameRpc('satwo_save_appearance_draft',{p_appearance:payload});if(!equal(r?.draft,payload))throw Error('Draft verification failed');const verified=await frameRpc('satwo_get_appearance_settings');if(!equal(verified?.draft,payload))throw Error('Saved draft could not be verified');draft=structuredClone(verified.draft);});
  publish.onclick=()=>{if(!confirm(copy('Terbitkan draf yang disimpan?','Publish the saved draft?')))return;action(async()=>{const current=await frameRpc('satwo_get_appearance_settings');if(!equal(current.draft,draft))throw Error(copy('Draf berubah. Buka semula editor.','Draft changed. Reopen editor.'));const r=await frameRpc('satwo_publish_appearance');published=structuredClone(r.published);if(!equal(published,draft))throw Error('Published draft differs; reopen editor');});};
- back.onclick=()=>{if(!equal(working,draft)&&!confirm(copy('Buang perubahan belum disimpan?','Discard unsaved changes?')))return;panel.remove();grid.hidden=false;language.hidden=false;};
+ back.onclick=()=>{if(!equal(working,draft)&&!confirm(copy('Buang perubahan belum disimpan?','Discard unsaved changes?')))return;panel.remove();grid.hidden=false;language.hidden=false;saveNav(8,language.open?'language':'');};
  status.textContent=copy('Terbitkan draf untuk mengemas kini kandungan website pelanggan.','Publish the saved draft to update customer website content.');render();
  }catch(e){status.textContent=e.message;}
 }
 
 async function openBackdrops(body,grid,language,copy){
+ saveNav(8,'backdrops');
  if(body.querySelector('.backdrop-editor'))return;
  grid.hidden=language.hidden=true;
  const panel=sh_se('section','',body,'backdrop-editor');
  const button=(parent,label,fn)=>{const b=sh_se('button',label,parent);b.type='button';b.onclick=fn;return b;};
- const back=button(panel,copy('‹ Kembali','‹ Back'),()=>{panel.remove();grid.hidden=language.hidden=false;});back.className='general-back';
+ const back=button(panel,copy('‹ Kembali','‹ Back'),()=>{panel.remove();grid.hidden=language.hidden=false;saveNav(8,language.open?'language':'');});back.className='general-back';
  sh_se('h2',copy('Pengurusan dekorasi','Backdrop Management'),panel);
  const status=sh_se('p',copy('Memuatkan…','Loading…'),panel);status.setAttribute('role','status');
  try{
@@ -638,7 +649,7 @@ async function openBackdrops(body,grid,language,copy){
  button(card,copy('Tukar susunan dekorasi','Swap backdrop order'),()=>{const other=working[ids.find(x=>x!==id)];[v.display_order,other.display_order]=[other.display_order,v.display_order];render();});
  }sync();}
  function addFiles(id,files,replace){if(!files.length||busy)return;const v=working[id];if((replace===undefined&&v.images.length+files.length>6)||files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||!f.size||f.size>5242880)){status.textContent=copy('Fail tidak sah atau melebihi had 6 gambar / 5 MB.','Invalid files or gallery limit exceeded (6 images / 5 MB).');return;}act(async()=>{for(const f of files){const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[f.type];const path=id+'/'+crypto.randomUUID()+'.'+ext;const r=await bucket.upload(path,f,{contentType:f.type,upsert:false});if(r.error)throw Error(r.error.message);if(replace!==undefined){if(v.image_path===v.images[replace])v.image_path=path;v.images[replace]=path;}else{v.images.push(path);if(!v.image_path)v.image_path=path;}}});}
- back.onclick=()=>{if(busy)return;if(!equal(working,draft)&&!confirm(copy('Buang perubahan belum disimpan?','Discard unsaved changes?')))return;panel.remove();grid.hidden=language.hidden=false;};
+ back.onclick=()=>{if(busy)return;if(!equal(working,draft)&&!confirm(copy('Buang perubahan belum disimpan?','Discard unsaved changes?')))return;panel.remove();grid.hidden=language.hidden=false;saveNav(8,language.open?'language':'');};
  status.textContent=copy('Pratonton admin sahaja. Simpan draf sebelum terbitkan.','Admin preview only. Save draft before publishing.');render();
  }catch(e){status.textContent=e.message;}
 }
