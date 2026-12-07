@@ -424,18 +424,21 @@ async function loadLanguageSettings(a,restoreSub=''){
  ['Bahasa & Lokalisasi','Language & Localization','Bahasa admin dan website','Admin and booking website language','M3 5h12 M9 3v2 M5 8c2 5 5 7 9 9 M13 5c-1 6-5 10-10 13 M14 21l4-10 4 10 M16 17h4'],
  ['Pengguna & akses','Users & Permissions','Akses owner, admin dan staff','Owner, admin and staff access','M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z M9 12l2 2 4-4']];
  const language=sh_se('details','',body,'settings-language');
- const summary=sh_se('summary',tr('Bahasa & Lokalisasi'),language);
- language.addEventListener('toggle',()=>{if(body.isConnected&&!language.hidden)saveNav(8,language.open?'language':'');});
- if(restoreSub==='language')language.open=true;
+ const summary=sh_se('summary',tr('Bahasa & Lokalisasi'),language);summary.style.display='none';
+ const showLanguage=(open)=>{language.open=open;language.style.display=open?'':'none';grid.hidden=open;saveNav(8,open?'language':'');};
+ language.style.display='none';
+ if(restoreSub==='language')showLanguage(true);
  for(const [i,item] of items.entries()){
   const active=i===7||([0,1,2].includes(i)&&a.role==='owner');
   const tile=sh_se(active?'button':'div','',grid,'settings-tile');
-  if(active){tile.type='button';tile.onclick=()=>{if(i===0){openGeneralSettings(body,grid,language,copy);return;}if(i===1){openAppearance(body,grid,language,copy);return;}if(i===2){openBackdrops(body,grid,language,copy);return;}language.open=!language.open;if(language.open)language.scrollIntoView({block:'nearest',behavior:'smooth'});};}
+  if(active){tile.type='button';tile.onclick=()=>{if(i===0){openGeneralSettings(body,grid,language,copy);return;}if(i===1){openAppearance(body,grid,language,copy);return;}if(i===2){openBackdrops(body,grid,language,copy);return;}showLanguage(true);};}
   const ico=sh_se('span','',tile,'settings-icon');ico.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+item[4]+'"/></svg>';
   const words=sh_se('span','',tile,'settings-copy');sh_se('strong',copy(item[0],item[1]),words);sh_se('span',copy(item[2],item[3]),words,'settings-desc');
   sh_se('span',active?'›':copy('Akan datang','Coming soon'),tile,'settings-state');
  }
  const languageBody=sh_se('div','',language,'settings-language-body');
+ const languageBack=sh_se('button',copy('‹ Kembali','‹ Back'),languageBody,'general-back');languageBack.type='button';languageBack.onclick=()=>showLanguage(false);
+ sh_se('h2',tr('Bahasa & Lokalisasi'),languageBody);
  if(a.role!=='owner'){sh_se('p',tr('Tetapan bahasa hanya boleh diubah oleh Owner.'),languageBody);return;}
  const status=sh_se('p',tr('Memuatkan tetapan…'),languageBody);status.setAttribute('role','status');
  try{
@@ -457,7 +460,7 @@ async function loadLanguageSettings(a,restoreSub=''){
    status.textContent=tr('Menyimpan…');admin.disabled=booking.disabled=true;
    try{const result=await frameRpc('satwo_set_language_settings',{p_admin_language:admin.value,p_booking_language:booking.value});
     if(result?.admin_language!==admin.value||result?.booking_language!==booking.value)throw Error(tr('Pengesahan simpan gagal.'));
-    applyAdminLanguage(result.admin_language);$('pageTitle').textContent=tr('Tetapan Studio');await loadLanguageSettings(a);const notice=$('languageSettingsBody')?.querySelector('[role=status]');if(notice){notice.textContent=tr('Tetapan bahasa berjaya disimpan.');notice.closest('details').open=true;}
+    applyAdminLanguage(result.admin_language);$('pageTitle').textContent=tr('Tetapan Studio');await loadLanguageSettings(a,'language');const notice=$('languageSettingsBody')?.querySelector('[role=status]');if(notice){notice.textContent=tr('Tetapan bahasa berjaya disimpan.');}
    }catch(err){status.textContent=tr('Gagal menyimpan: ')+err.message;}finally{admin.disabled=booking.disabled=false;}
   });};
  }catch(err){status.textContent=tr('Gagal memuatkan tetapan: ')+err.message;}
