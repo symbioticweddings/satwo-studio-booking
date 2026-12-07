@@ -208,3 +208,24 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
 .dashboard #languageSettingsBody .backdrop-editor .collection-detail{min-width:0}
 
 .pricing-editor{display:grid;gap:12px}.pricing-note{background:#eeeee4;border-radius:8px;padding:10px;font-size:13px}.pricing-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pricing-card{background:#fff;border:1px solid #deded4;border-radius:12px;padding:14px;min-width:0}.pricing-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid #e5e5dc}.pricing-head h3{margin:0;font-size:16px;overflow-wrap:anywhere}.pricing-head button{font-size:12px;padding:7px 10px;flex-shrink:0}.pricing-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;padding-top:12px}.pricing-metrics small,.pricing-metrics strong{display:block}.pricing-metrics small{font-size:11px;color:#777}.pricing-metrics strong{font-size:15px;color:#363b29}.pricing-dialog{margin:auto;box-sizing:border-box}.pricing-dialog form input{width:100%;box-sizing:border-box}@media(max-width:700px){.pricing-cards{grid-template-columns:1fr}}
+
+/* 30C.2: scoped pricing layout overrides */
+.dashboard #languageSettingsBody:has(.pricing-editor){max-width:none;width:100%}
+.dashboard #languageSettingsBody .pricing-editor{width:100%;min-width:0;max-width:1100px;gap:12px}
+.dashboard .pricing-editor>.general-back{width:auto;justify-self:start;padding:7px 14px;background:transparent;color:#50553b;border:1px solid #c8c9bb}
+.dashboard .pricing-editor>h2,.dashboard .pricing-editor>p{margin:0;text-align:left}
+.dashboard .pricing-editor>p:empty{display:none}
+.dashboard .pricing-editor .pricing-card{padding:16px;min-width:0}
+.dashboard #languageSettingsBody .pricing-head h3{margin:0;flex:1 1 auto;min-width:0;overflow-wrap:break-word;word-break:normal;line-height:1.4}
+.dashboard .pricing-head button{width:auto;flex:0 0 auto;white-space:nowrap;padding:7px 12px}
+.dashboard .pricing-metrics strong{margin:4px 0 0;font-size:15px}
+.dashboard .pricing-metrics small{margin:0;letter-spacing:0}
+.dashboard .pricing-dialog{position:fixed;inset:0;margin:auto;width:min(580px,calc(100% - 32px));max-height:85dvh;padding:20px}
+.dashboard .pricing-dialog form{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.dashboard #languageSettingsBody .pricing-dialog h3,.dashboard .pricing-dialog form>p,.dashboard .pricing-dialog .registry-form-actions{grid-column:1/-1;margin:0}
+.dashboard .pricing-dialog form>p:empty{display:none}
+.dashboard .pricing-dialog label{margin:0;min-width:0;gap:5px}
+.dashboard .pricing-dialog input{margin:0;padding:10px}
+.dashboard .pricing-dialog .registry-form-actions button{width:auto;flex:1;padding:10px}
+.dashboard .pricing-dialog .registry-form-actions button[type=button]{background:transparent;color:#50553b;border:1px solid #c8c9bb}
+@media(max-width:700px){.dashboard .pricing-dialog form{grid-template-columns:1fr}.dashboard .pricing-head{flex-wrap:wrap}.dashboard .pricing-metrics{gap:10px 6px}.dashboard .pricing-dialog{padding:16px}}
