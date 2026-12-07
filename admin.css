@@ -97,3 +97,15 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
 .appearance-content textarea,.appearance-content input{width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid #d5d5ca;border-radius:6px;background:#fff;color:#292b25;resize:vertical}.appearance-content label{display:grid;gap:5px;margin:8px 0}.appearance-mock{overflow-wrap:anywhere;min-width:0}.appearance-mock h2,.appearance-mock p,.appearance-mock strong,.appearance-mock small{white-space:pre-wrap}.appearance-content-header{display:flex;justify-content:space-between;gap:8px;padding:12px;flex-wrap:wrap}.appearance-content-footer{padding:16px;text-align:center}.appearance-sample>small,.appearance-hero>small{display:block}.appearance-layout>.appearance-card:last-child{align-self:start;position:sticky;top:12px}@media(max-width:700px){.appearance-layout>.appearance-card:last-child{position:static}}
 
 .appearance-hero-thumb{display:block;width:100%;max-height:180px;object-fit:cover;border-radius:6px;margin-bottom:8px}.appearance-hero{background-repeat:no-repeat}.appearance-type-group>button{margin:5px 0}.appearance-type-group>small{display:block;margin:6px 0}
+
+/* 26G.8: full-width appearance workspace */
+.dashboard #languageSettingsBody:has(.appearance-editor){max-width:none;width:100%;}
+.dashboard #languageSettingsBody .appearance-editor{max-width:none;width:100%;}
+.appearance-layout{grid-template-columns:minmax(290px,360px) minmax(0,1fr);align-items:start;}
+.appearance-layout>.appearance-card:last-child{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow:auto;}
+.appearance-mock{container-type:inline-size;overflow-wrap:break-word;}
+.appearance-hero{padding:clamp(28px,6cqw,72px) clamp(16px,5cqw,48px);}
+.appearance-hero h2{max-width:100%;text-wrap:balance;overflow-wrap:normal;word-break:normal;}
+.appearance-content label{grid-template-columns:minmax(0,1fr);}
+.appearance-content textarea{grid-column:1/-1;min-width:0;}
+@media(max-width:1050px){.appearance-layout{grid-template-columns:minmax(0,1fr);}.appearance-layout>.appearance-card:last-child{position:static;max-height:none;overflow:visible;}}
