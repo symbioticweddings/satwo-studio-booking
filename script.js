@@ -146,7 +146,7 @@ async function loadPublishedColours() {
     try {
         const { data, error } = await supabaseClient.rpc('satwo_get_published_appearance');
         if (error) throw error;
-        applyPublishedContent(data?.content);
+        applyPublishedContent(bookingLanguage === 'en' ? data?.content_en : data?.content);
         applyPublishedHeroImage(data?.hero_image);
         applyPublishedTypography(data?.typography);
         const colors = data?.colors;
@@ -203,7 +203,6 @@ function applyPublishedContent(content) {
         footer_tagline: 'footer p', footer_copyright: 'footer span'
     };
     for (const [key, selector] of Object.entries(selectors)) {
-        if (bookingLanguage === 'en' && !['header_name','hero_location'].includes(key)) continue;
         if (!Object.prototype.hasOwnProperty.call(content, key) || typeof content[key] !== 'string') continue;
         const element = document.querySelector(selector);
         if (element) element.textContent = content[key];
