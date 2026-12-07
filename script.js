@@ -9,6 +9,32 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_KEY
 );
+// Published website colours only; never read or apply admin drafts.
+async function loadPublishedColours() {
+    try {
+        const { data, error } = await supabaseClient.rpc('satwo_get_published_appearance');
+        if (error) throw error;
+        const colors = data?.colors;
+        if (!colors || typeof colors !== 'object' || Array.isArray(colors)) return;
+        const defaults = {primary:'#64664e', accent:'#e6dccc', background:'#f5f1e9', card:'#fffdf8', text:'#292b25', button:'#64664e'};
+        const valid = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+        const c = Object.fromEntries(Object.entries(defaults).map(([k,v]) => [k, valid(colors[k]) ? colors[k] : v]));
+        if (!Object.keys(defaults).some(k => valid(colors[k]))) return;
+        const contrast = hex => {
+            const rgb = hex.slice(1).match(/../g).map(x => parseInt(x,16)/255).map(x => x <= .04045 ? x/12.92 : ((x+.055)/1.055)**2.4);
+            return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2] > .179 ? '#000000' : '#ffffff';
+        };
+        const root = document.documentElement;
+        const vars = {'--olive':c.primary,'--sand':c.accent,'--background':c.background,'--surface':c.card,'--dark':c.text,'--border':c.accent,'--muted':c.text,'--theme-button':c.button,'--theme-button-text':contrast(c.button),'--theme-primary-text':contrast(c.primary)};
+        for (const [key,value] of Object.entries(vars)) root.style.setProperty(key,value);
+        root.classList.add('published-colours');
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content',c.background);
+    } catch (error) {
+        console.warn('Published colours unavailable; using default theme.', error);
+    }
+}
+void loadPublishedColours();
+
 // Temporary private testing access. Key stays in memory only.
 let privateTestKey = "";
 if (new URLSearchParams(location.search).get("private-test") === "1") {

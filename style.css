@@ -1165,3 +1165,17 @@ footer span {
 #turnstile-widget { margin: 16px 0; max-width: 100%; }
 #checkout-message, #voucher-message { overflow-wrap: anywhere; margin: 12px 0; font-size: 14px; }
 #checkout-message a { display: block; margin-top: 12px; text-align: center; }
+
+/* Published appearance: scoped so missing settings preserve original design. */
+.published-colours .header { background: var(--background); }
+.published-colours .hero, .published-colours footer { background: var(--olive); color: var(--theme-primary-text); }
+.published-colours .hero .eyebrow, .published-colours .hero p, .published-colours .hero .hero-location { color: var(--theme-primary-text); }
+.published-colours .primary-button:not(:disabled),
+.published-colours .nav-button:hover,
+.published-colours .select-button.active,
+.published-colours .select-button:hover,
+.published-colours .slot-button.active:not(:disabled),
+.published-colours .legend-dot.selected { background: var(--theme-button); color: var(--theme-button-text); border-color: var(--theme-button); }
+.published-colours .primary-button:not(:disabled):hover { filter: brightness(.92); }
+.published-colours .hero .primary-button:not(:disabled) { border: 1px solid var(--theme-button-text); }
+.published-colours .customer-card .secondary-button, .published-colours .slot-edit-button { color: var(--olive); border-color: var(--olive); }
