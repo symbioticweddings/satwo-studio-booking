@@ -1179,3 +1179,15 @@ footer span {
 .published-colours .primary-button:not(:disabled):hover { filter: brightness(.92); }
 .published-colours .hero .primary-button:not(:disabled) { border: 1px solid var(--theme-button-text); }
 .published-colours .customer-card .secondary-button, .published-colours .slot-edit-button { color: var(--olive); border-color: var(--olive); }
+
+/* Published typography: scale secondary text and preserve usable mobile controls. */
+.published-typography body { font-family: var(--published-body-font); font-size: clamp(12px,var(--published-body-size),24px); font-weight: var(--published-body-weight); }
+.published-typography h1, .published-typography h2, .published-typography h3 { font-family: var(--published-heading-font); font-weight: var(--published-heading-weight); overflow-wrap: anywhere; }
+.published-typography .hero h1 { font-size: clamp(18px, min(9vw,var(--published-heading-size)),96px); }
+.published-typography .section-heading h2 { font-size: clamp(16px, min(7vw,calc(var(--published-heading-size) * .65)),64px); }
+.published-typography .deco-content h3, .published-typography .booking-summary h3, .published-typography .customer-card h2 { font-size: clamp(16px,min(6vw,calc(var(--published-heading-size) * .65)),48px); }
+.published-typography .logo, .published-typography .footer-logo { font-family: var(--published-body-font); font-weight: var(--published-body-weight); font-size: clamp(14px, min(5vw,var(--published-body-size)),32px); }
+.published-typography .hero p, .published-typography .section-heading p, .published-typography .deco-content p, .published-typography footer p { font-size: clamp(12px,var(--published-body-size),24px); font-weight: var(--published-body-weight); }
+.published-typography .eyebrow, .published-typography .hero-location { font-size: clamp(10px,calc(var(--published-body-size) * .75),18px); font-weight: var(--published-body-weight); }
+.published-typography button, .published-typography .primary-button, .published-typography .nav-button, .published-typography .select-button, .published-typography .secondary-button { font-family: var(--published-button-font); font-weight: var(--published-button-weight); font-size: clamp(12px,var(--published-button-size),22px); overflow-wrap: anywhere; }
+.published-typography input, .published-typography select, .published-typography textarea { font-family: var(--published-body-font); }

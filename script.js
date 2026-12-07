@@ -14,6 +14,7 @@ async function loadPublishedColours() {
     try {
         const { data, error } = await supabaseClient.rpc('satwo_get_published_appearance');
         if (error) throw error;
+        applyPublishedTypography(data?.typography);
         const colors = data?.colors;
         if (!colors || typeof colors !== 'object' || Array.isArray(colors)) return;
         const defaults = {primary:'#64664e', accent:'#e6dccc', background:'#f5f1e9', card:'#fffdf8', text:'#292b25', button:'#64664e'};
@@ -32,6 +33,31 @@ async function loadPublishedColours() {
     } catch (error) {
         console.warn('Published colours unavailable; using default theme.', error);
     }
+}
+function applyPublishedTypography(type) {
+    if (!type || typeof type !== 'object' || Array.isArray(type)) return;
+    const fonts = ['Playfair Display','Cormorant Garamond','Libre Baskerville','DM Serif Display','Inter','Montserrat','Poppins','Lato','DM Sans','Manrope','Georgia','Arial','System Default'];
+    const serif = ['Georgia','Playfair Display','Cormorant Garamond','Libre Baskerville','DM Serif Display'];
+    const weights = [300,400,500,600,700,800];
+    const root = document.documentElement;
+    const defaults = {heading:['Georgia',36,700],body:['System Default',16,400],button:['System Default',14,500]};
+    for (const [role, fallback] of Object.entries(defaults)) {
+        const f = fonts.includes(type[role+'_font']) ? type[role+'_font'] : fallback[0];
+        const rawSize = type[role+'_size'];
+        const size = Number.isInteger(rawSize) && rawSize >= 10 && rawSize <= 96 ? rawSize : fallback[1];
+        const w = weights.includes(type[role+'_weight']) ? type[role+'_weight'] : fallback[2];
+        const family = f === 'System Default' ? 'system-ui, sans-serif' : `"${f}", ${serif.includes(f) ? 'serif' : 'sans-serif'}`;
+        if (!['Georgia','Arial','System Default'].includes(f)) {
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = 'https://fonts.googleapis.com/css2?family='+encodeURIComponent(f).replace(/%20/g,'+')+':wght@'+(f==='DM Serif Display'?400:w)+'&display=swap';
+            if (!Array.from(document.querySelectorAll('link')).some(el=>el.href===link.href)) document.head.append(link);
+        }
+        root.style.setProperty('--published-'+role+'-font',family);
+        root.style.setProperty('--published-'+role+'-size',size+'px');
+        root.style.setProperty('--published-'+role+'-weight',String(w));
+    }
+    root.classList.add('published-typography');
 }
 void loadPublishedColours();
 
