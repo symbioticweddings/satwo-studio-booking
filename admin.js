@@ -409,7 +409,7 @@ async function loadLanguageSettings(a){
  const items=[
  ['Tetapan umum','General Settings','Nama, logo, telefon dan alamat','Studio name, logo, phone and address','M3 10h18v11H3z M2 10l3-7h14l3 7 M9 21v-7h6v7'],
  ['Penampilan website','Website Appearance','Warna, font, gambar dan kandungan','Colours, typography, images and content','M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4h-1a2 2 0 0 1 0-4h5a3 3 0 0 0 3-3c0-4-4-7-9-7 M7 10h.01 M11 7h.01 M16 8h.01'],
- ['Pengurusan dekorasi','Backdrop Management','Gambar, nama dan had pax','Images, names and guest limits','M3 3h18v18H3z M3 17l6-6 4 4 3-3 5 5 M15 7h.01'],
+ ['Pengurusan dekorasi','Backdrop Management','Gambar, nama dan paparan','Images, names and visibility','M3 3h18v18H3z M3 17l6-6 4 4 3-3 5 5 M15 7h.01'],
  ['Harga & pakej','Pricing & Packages','Harga slot, deposit dan harga Raya','Slot prices, deposits and Raya pricing','M3 5h18v14H3z M3 9h18 M7 15h4'],
  ['Konfigurasi tempahan','Booking Configuration','Waktu operasi dan tempoh sesi','Operating hours and session duration','M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 7v5l3 2'],
  ['Notifikasi','Notifications','WhatsApp dan peringatan','WhatsApp and reminders','M3 4h18v13H9l-6 4z'],
@@ -419,9 +419,9 @@ async function loadLanguageSettings(a){
  const language=sh_se('details','',body,'settings-language');
  const summary=sh_se('summary',tr('Bahasa & Lokalisasi'),language);
  for(const [i,item] of items.entries()){
-  const active=i===7||([0,1].includes(i)&&a.role==='owner');
+  const active=i===7||([0,1,2].includes(i)&&a.role==='owner');
   const tile=sh_se(active?'button':'div','',grid,'settings-tile');
-  if(active){tile.type='button';tile.onclick=()=>{if(i===0){openGeneralSettings(body,grid,language,copy);return;}if(i===1){openAppearance(body,grid,language,copy);return;}language.open=!language.open;if(language.open)language.scrollIntoView({block:'nearest',behavior:'smooth'});};}
+  if(active){tile.type='button';tile.onclick=()=>{if(i===0){openGeneralSettings(body,grid,language,copy);return;}if(i===1){openAppearance(body,grid,language,copy);return;}if(i===2){openBackdrops(body,grid,language,copy);return;}language.open=!language.open;if(language.open)language.scrollIntoView({block:'nearest',behavior:'smooth'});};}
   const ico=sh_se('span','',tile,'settings-icon');ico.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+item[4]+'"/></svg>';
   const words=sh_se('span','',tile,'settings-copy');sh_se('strong',copy(item[0],item[1]),words);sh_se('span',copy(item[2],item[3]),words,'settings-desc');
   sh_se('span',active?'›':copy('Akan datang','Coming soon'),tile,'settings-state');
@@ -580,5 +580,46 @@ async function openAppearance(body,grid,language,copy){
  publish.onclick=()=>{if(!confirm(copy('Terbitkan draf yang disimpan?','Publish the saved draft?')))return;action(async()=>{const current=await frameRpc('satwo_get_appearance_settings');if(!equal(current.draft,draft))throw Error(copy('Draf berubah. Buka semula editor.','Draft changed. Reopen editor.'));const r=await frameRpc('satwo_publish_appearance');published=structuredClone(r.published);if(!equal(published,draft))throw Error('Published draft differs; reopen editor');});};
  back.onclick=()=>{if(!equal(working,draft)&&!confirm(copy('Buang perubahan belum disimpan?','Discard unsaved changes?')))return;panel.remove();grid.hidden=false;language.hidden=false;};
  status.textContent=copy('Pratonton sahaja. Website pelanggan belum disambungkan.','Preview only. Customer website is not connected yet.');render();
+ }catch(e){status.textContent=e.message;}
+}
+
+async function openBackdrops(body,grid,language,copy){
+ if(body.querySelector('.backdrop-editor'))return;
+ grid.hidden=language.hidden=true;
+ const panel=sh_se('section','',body,'backdrop-editor');
+ const button=(parent,label,fn)=>{const b=sh_se('button',label,parent);b.type='button';b.onclick=fn;return b;};
+ const back=button(panel,copy('‹ Kembali','‹ Back'),()=>{panel.remove();grid.hidden=language.hidden=false;});back.className='general-back';
+ sh_se('h2',copy('Pengurusan dekorasi','Backdrop Management'),panel);
+ const status=sh_se('p',copy('Memuatkan…','Loading…'),panel);status.setAttribute('role','status');
+ try{
+ const data=await frameRpc('satwo_get_backdrop_settings');if(!panel.isConnected)return;
+ const ids=['klasik','minimal'];if(!ids.every(id=>Array.isArray(data?.draft?.[id]?.images)&&data?.published?.[id]))throw Error('Missing gallery settings');
+ let draft=structuredClone(data.draft),published=structuredClone(data.published),working=structuredClone(draft),busy=false;
+ const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+ const equal=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+ const bucket=db.storage.from('studio-backdrops');const urls=new Map();
+ const cards=sh_se('div','',panel,'backdrop-cards');const actions=sh_se('div','',panel,'backdrop-actions');
+ const save=button(actions,copy('Simpan draf','Save draft'),()=>act(async()=>{const payload=structuredClone(working);const r=await frameRpc('satwo_save_backdrop_draft',{p_backdrops:payload});if(!equal(r?.draft,payload))throw Error('Draft verification failed');const verified=await frameRpc('satwo_get_backdrop_settings');if(!equal(verified?.draft,payload))throw Error('Saved draft differs');draft=structuredClone(verified.draft);}));
+ const publish=button(actions,copy('Terbitkan','Publish changes'),()=>{if(!confirm(copy('Terbitkan draf yang disimpan?','Publish saved draft?')))return;act(async()=>{const current=await frameRpc('satwo_get_backdrop_settings');if(!equal(current.draft,draft))throw Error('Draft changed; reopen editor');const r=await frameRpc('satwo_publish_backdrops');if(!equal(r?.published,draft))throw Error('Published draft differs; reopen editor');published=structuredClone(r.published);});});
+ function sync(){save.disabled=busy||equal(working,draft);publish.disabled=busy||!equal(working,draft)||equal(draft,published);back.disabled=busy;}
+ async function act(fn){if(busy)return;busy=true;panel.querySelectorAll('input,textarea,select,button').forEach(e=>e.disabled=true);status.textContent=copy('Memproses…','Working…');try{await fn();status.textContent=copy('Berjaya.','Success.');}catch(e){status.textContent=e.message;}finally{busy=false;if(panel.isConnected){render();sync();}}}
+ async function showImage(img,path){try{let entry=urls.get(path);if(!entry||entry.until<Date.now()){const r=await bucket.createSignedUrl(path,300);if(r.error)throw r.error;entry={url:r.data.signedUrl,until:Date.now()+240000};urls.set(path,entry);}if(img.isConnected)img.src=entry.url;}catch(e){img.alt=copy('Gambar gagal dimuatkan','Image unavailable');}}
+ function render(){cards.replaceChildren();for(const id of [...ids].sort((a,b)=>working[a].display_order-working[b].display_order)){
+ const v=working[id];const card=sh_se('section','',cards,'backdrop-card');sh_se('h3',v.display_name+' · '+v.images.length+'/6',card);
+ const preview=sh_se('div','',card,'backdrop-preview');preview.style.background=v.placeholder_color;
+ if(v.visible&&!v.coming_soon&&v.image_path){const img=sh_se('img','',preview);img.alt=v.display_name;showImage(img,v.image_path);}else sh_se('strong',!v.visible?copy('Disembunyikan','Hidden'):v.coming_soon?'COMING SOON':v.display_name,preview);
+ const gallery=sh_se('div','',card,'backdrop-gallery');
+ v.images.forEach((path,i)=>{const cell=sh_se('div','',gallery,'backdrop-cell');const img=sh_se('img','',cell);img.alt=String(i+1);showImage(img,path);sh_se('small',path===v.image_path?'COVER':String(i+1),cell);button(cell,copy('Jadikan cover','Set cover'),()=>{v.image_path=path;render();}).disabled=path===v.image_path;
+ const move=d=>{[v.images[i],v.images[i+d]]=[v.images[i+d],v.images[i]];render();};const nav=sh_se('div','',cell,'backdrop-move');button(nav,'←',()=>move(-1)).disabled=i===0;button(nav,'→',()=>move(1)).disabled=i===v.images.length-1;
+ const upload=sh_se('input','',cell);upload.type='file';upload.accept='image/jpeg,image/png,image/webp';upload.hidden=true;button(cell,copy('Ganti','Replace'),()=>upload.click());upload.onchange=()=>addFiles(id,[...upload.files],i);
+ button(cell,copy('Buang','Remove'),()=>{v.images.splice(i,1);if(v.image_path===path)v.image_path=v.images[0]||'';if(!v.images.length)v.coming_soon=true;render();});});
+ const file=sh_se('input','',card);file.type='file';file.accept='image/jpeg,image/png,image/webp';file.multiple=true;file.hidden=true;button(card,copy('+ Tambah gambar','+ Add images'),()=>file.click()).disabled=v.images.length>=6;file.onchange=()=>addFiles(id,[...file.files]);sh_se('small','JPEG / PNG / WebP · 5 MB max',card);
+ for(const [key,label,type] of [['display_name',copy('Nama paparan','Display name'),'text'],['description',copy('Penerangan','Description'),'textarea'],['placeholder_color',copy('Warna placeholder','Placeholder colour'),'color']]){const l=sh_se('label',label,card);const input=sh_se(type==='textarea'?'textarea':'input','',l);if(type!=='textarea')input.type=type;input.value=v[key];if(type!=='color')input.maxLength=key==='display_name'?80:1000;input.oninput=()=>{v[key]=input.value;sync();if(type==='color')preview.style.background=input.value;};}
+ for(const [key,label] of [['coming_soon','Coming Soon'],['visible',copy('Papar pada website','Show on website')]]){const l=sh_se('label',label,card,'backdrop-toggle');const input=sh_se('input','',l);input.type='checkbox';input.checked=v[key];input.onchange=()=>{v[key]=input.checked;render();};}
+ button(card,copy('Tukar susunan dekorasi','Swap backdrop order'),()=>{const other=working[ids.find(x=>x!==id)];[v.display_order,other.display_order]=[other.display_order,v.display_order];render();});
+ }sync();}
+ function addFiles(id,files,replace){if(!files.length||busy)return;const v=working[id];if((replace===undefined&&v.images.length+files.length>6)||files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||!f.size||f.size>5242880)){status.textContent=copy('Fail tidak sah atau melebihi had 6 gambar / 5 MB.','Invalid files or gallery limit exceeded (6 images / 5 MB).');return;}act(async()=>{for(const f of files){const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[f.type];const path=id+'/'+crypto.randomUUID()+'.'+ext;const r=await bucket.upload(path,f,{contentType:f.type,upsert:false});if(r.error)throw Error(r.error.message);if(replace!==undefined){if(v.image_path===v.images[replace])v.image_path=path;v.images[replace]=path;}else{v.images.push(path);if(!v.image_path)v.image_path=path;}}});}
+ back.onclick=()=>{if(busy)return;if(!equal(working,draft)&&!confirm(copy('Buang perubahan belum disimpan?','Discard unsaved changes?')))return;panel.remove();grid.hidden=language.hidden=false;};
+ status.textContent=copy('Pratonton admin sahaja. Simpan draf sebelum terbitkan.','Admin preview only. Save draft before publishing.');render();
  }catch(e){status.textContent=e.message;}
 }
