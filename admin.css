@@ -229,3 +229,17 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
 .dashboard .pricing-dialog .registry-form-actions button{width:auto;flex:1;padding:10px}
 .dashboard .pricing-dialog .registry-form-actions button[type=button]{background:transparent;color:#50553b;border:1px solid #c8c9bb}
 @media(max-width:700px){.dashboard .pricing-dialog form{grid-template-columns:1fr}.dashboard .pricing-head{flex-wrap:wrap}.dashboard .pricing-metrics{gap:10px 6px}.dashboard .pricing-dialog{padding:16px}}
+
+/* 30F.6: shared settings navigation */
+.dashboard #languageSettingsBody button.general-back,
+.dashboard #languageSettingsBody .backdrop-editor .collection-editor-nav>button {
+ display:inline-flex; align-items:center; justify-content:center; align-self:start; justify-self:start;
+ width:max-content; max-width:100%; min-height:36px; box-sizing:border-box;
+ padding:8px 14px; margin:0 0 10px; border:1px solid #c8c9bb;
+ border-radius:6px; background:transparent; color:#50553b; font-size:13px;
+ font-weight:400; line-height:1.4; white-space:normal; box-shadow:none;
+}
+.dashboard #languageSettingsBody button.general-back:hover,
+.dashboard #languageSettingsBody .backdrop-editor .collection-editor-nav>button:hover {background:#eeeee4;color:#393e2c;}
+.dashboard #languageSettingsBody button.general-back:focus-visible,
+.dashboard #languageSettingsBody .backdrop-editor .collection-editor-nav>button:focus-visible {outline:2px solid #64664e;outline-offset:2px;}

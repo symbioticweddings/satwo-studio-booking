@@ -441,7 +441,7 @@ async function loadLanguageSettings(a,restoreSub='',restoreBackdrop=null){
   sh_se('span',active?'›':copy('Akan datang','Coming soon'),tile,'settings-state');
  }
  const languageBody=sh_se('div','',language,'settings-language-body');
- const languageBack=sh_se('button',copy('‹ Kembali','‹ Back'),languageBody,'general-back');languageBack.type='button';languageBack.onclick=()=>showLanguage(false);
+ const languageBack=sh_se('button',copy('‹ Kembali ke tetapan','‹ Back to settings'),languageBody,'general-back');languageBack.type='button';languageBack.onclick=()=>showLanguage(false);
  sh_se('h2',tr('Bahasa & Lokalisasi'),languageBody);
  if(a.role!=='owner'){sh_se('p',tr('Tetapan bahasa hanya boleh diubah oleh Owner.'),languageBody);return;}
  const status=sh_se('p',tr('Memuatkan tetapan…'),languageBody);status.setAttribute('role','status');
@@ -476,7 +476,7 @@ async function openGeneralSettings(body,grid,language,copy){
  if(body.querySelector('.general-settings'))return;
  grid.hidden=true;language.hidden=true;
  const panel=sh_se('section','',body,'general-settings');
- const back=sh_se('button',copy('‹ Kembali','‹ Back to settings'),panel,'general-back');back.type='button';back.onclick=()=>{panel.remove();grid.hidden=false;language.hidden=false;saveNav(8,language.open?'language':'');};
+ const back=sh_se('button',copy('‹ Kembali ke tetapan','‹ Back to settings'),panel,'general-back');back.type='button';back.onclick=()=>{panel.remove();grid.hidden=false;language.hidden=false;saveNav(8,language.open?'language':'');};
  sh_se('h2',copy('Tetapan umum','General Settings'),panel);
  const status=sh_se('p',copy('Memuatkan…','Loading…'),panel,'general-status');status.setAttribute('role','status');
  try{
@@ -510,7 +510,7 @@ async function openAppearance(body,grid,language,copy){
  if(body.querySelector('.appearance-editor'))return;
  grid.hidden=true;language.hidden=true;
  const panel=sh_se('section','',body,'appearance-editor');
- const back=sh_se('button',copy('‹ Kembali','‹ Back to settings'),panel,'general-back');
+ const back=sh_se('button',copy('‹ Kembali ke tetapan','‹ Back to settings'),panel,'general-back');
  back.type='button';back.onclick=()=>{panel.remove();grid.hidden=false;language.hidden=false;saveNav(8,language.open?'language':'');};
  sh_se('h2',copy('Penampilan website','Website Appearance'),panel);
  const status=sh_se('p',copy('Memuatkan…','Loading…'),panel);status.setAttribute('role','status');
@@ -618,7 +618,7 @@ async function openBackdrops(body,grid,language,copy,restoreBackdrop=null){
  grid.hidden=language.hidden=true;
  const panel=sh_se('section','',body,'backdrop-editor');
  const button=(parent,label,fn)=>{const b=sh_se('button',label,parent);b.type='button';b.onclick=fn;return b;};
- const back=button(panel,copy('‹ Kembali','‹ Back'),()=>{panel.remove();grid.hidden=language.hidden=false;saveNav(8,language.open?'language':'');});back.className='general-back';
+ const back=button(panel,copy('‹ Kembali ke tetapan','‹ Back to settings'),()=>{panel.remove();grid.hidden=language.hidden=false;saveNav(8,language.open?'language':'');});back.className='general-back';
  const registryHeader=sh_se('div','',panel,'registry-header');
  sh_se('h2',copy('Pengurusan dekorasi','Backdrop Management'),registryHeader);
  const addRegistry=button(registryHeader,copy('+ Tambah dekorasi','+ Add Backdrop'),()=>registryForm());addRegistry.disabled=true;
@@ -683,7 +683,7 @@ async function openPricing(body,grid,language,copy){
  saveNav(8,'pricing'); if(body.querySelector('.pricing-editor'))return;
  grid.hidden=language.hidden=true;
  const panel=sh_se('section','',body,'pricing-editor');
- const back=sh_se('button',copy('‹ Kembali','‹ Back'),panel,'general-back');back.type='button';back.onclick=()=>{panel.remove();grid.hidden=language.hidden=false;saveNav(8);};
+ const back=sh_se('button',copy('‹ Kembali ke tetapan','‹ Back to settings'),panel,'general-back');back.type='button';back.onclick=()=>{panel.remove();grid.hidden=language.hidden=false;saveNav(8);};
  sh_se('h2',copy('Harga & pakej','Pricing & Packages'),panel);
  sh_se('p',copy('Urus harga dan kapasiti setiap dekorasi.','Manage pricing and capacity for each backdrop.'),panel);
  sh_se('p',copy('Konfigurasi sahaja — belum digunakan untuk tempahan atau pembayaran pelanggan.','Configuration only — not yet used for customer bookings or payments.'),panel,'pricing-note');
