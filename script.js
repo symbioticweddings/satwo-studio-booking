@@ -339,6 +339,7 @@ function openBackdropGallery(name,paths,trigger) {
     dialog.onclose=()=>{version++;drag=null;cache.clear();img.removeAttribute('src');img.hidden=true;document.body.style.overflow=oldOverflow;trigger.focus({preventScroll:true});};
     dialog.showModal();document.body.style.overflow='hidden';close.focus();void render();
 }
+const selectableBackdrops = new Map();
 async function loadPublishedCollections() {
     const grid = document.getElementById('published-collections');
     const en = bookingLanguage === 'en';
@@ -362,6 +363,8 @@ async function loadPublishedCollections() {
         const count = document.getElementById('published-backdrop-count');
         if (count) count.textContent = `${entries.length} ${en ? (entries.length === 1 ? 'SETTING' : 'SETTINGS') : 'DEKORASI'}`;
         grid.replaceChildren();
+        selectableBackdrops.clear();
+        deco.replaceChildren(new Option(en ? 'Select a setting' : 'Pilih dekorasi', ''));
         if (!entries.length) grid.append(node('p','',en?'No collections available yet.':'Belum ada koleksi tersedia.'));
         for (const [i,[id,item]] of entries.entries()) {
             const name = (en ? item.display_name_en || item.display_name : item.display_name) || id;
@@ -382,11 +385,16 @@ async function loadPublishedCollections() {
             } else {
                 content.append(node('span','price',en?'Price unavailable':'Harga belum tersedia'));
             }
-            // Preserve legacy selection during the closed-booking migration.
-            // Registry flags must not activate new booking routes until server integration.
-            if (Object.hasOwn(legacy,id)) {
+            // Private testing may select published, configured backdrops even while closed.
+            // The server still validates the private key and booking availability.
+            const fallbackMax = {klasik:25,minimal:15,'modern-century-3f559f43':15};
+            const max = Number(config?.max_pax ?? fallbackMax[id]);
+            const validConfig = config?.id === id && Number.isSafeInteger(max) && max > 0 && max <= 1000;
+            if (validConfig && (privateTestKey || Object.hasOwn(legacy,id))) {
+                selectableBackdrops.set(id,{name,max,config});
+                deco.add(new Option(name,id));
                 const button = node('button','select-button',(en?'Select ':'Pilih ')+name);
-                button.type='button'; button.dataset.deco=legacy[id]; content.append(button);
+                button.type='button'; button.dataset.deco=id; content.append(button);
             } else {
                 content.append(node('span','',en?'Booking not available yet':'Tempahan belum tersedia'));
             }
@@ -407,6 +415,8 @@ async function loadPublishedCollections() {
                 }).catch(()=>{});
             }
         }
+        updatePaxOptions();
+        updateSummary();
         setupCollectionCarousel();
     } catch(error) {
         console.warn('Published collections unavailable',error);
@@ -464,19 +474,6 @@ const deco = document.getElementById("deco");
 const date = document.getElementById("date");
 const time = document.getElementById("time");
 const pax = document.getElementById("pax");
-function updatePaxOptions() {
-  const isKlasik = deco.value === "Klasik";
-  const maxPax = isKlasik ? 25 : 15;
-
-  Array.from(pax.options).forEach((option) => {
-    option.disabled = Number(option.value) > maxPax;
-    option.hidden = Number(option.value) > maxPax;
-  });
-
-  if (Number(pax.value) > maxPax) {
-    pax.value = String(maxPax);
-  }
-}
 const timeSlots = document.getElementById("time-slots");
 
 const firstSlotCompact =
@@ -779,7 +776,7 @@ let refreshPaymentOnBookingChange = () => {};
 function updateSummary() {
 
     summaryDeco.textContent =
-        deco.value || tr("Belum dipilih");
+        selectableBackdrops.get(deco.value)?.name || tr("Belum dipilih");
 
     summaryDate.textContent =
         date.checkValidity()
@@ -845,7 +842,7 @@ refreshPaymentOnBookingChange();
 
 document.getElementById('published-collections').addEventListener('click', event => {
     const button = event.target.closest('button.select-button');
-    if (!button || !['Klasik','Minimal'].includes(button.dataset.deco)) return;
+    if (!button || !selectableBackdrops.has(button.dataset.deco)) return;
     deco.value = button.dataset.deco;
     resetExtraSlot();
     updatePaxOptions();
@@ -869,32 +866,18 @@ date.addEventListener("change", () => {
   updateSummary();
 });
 function updatePaxOptions() {
-  const maxPax = deco.value === "Klasik" ? 25 : 15;
-
-  // Paparkan pilihan pax mengikut dekorasi
-  Array.from(pax.options).forEach(option => {
-    const count = Number(option.value);
-    option.hidden = count > maxPax;
-    option.disabled = count > maxPax;
-  });
-
-  // Reset kepada 8 orang jika melebihi kapasiti
-  if (Number(pax.value) > maxPax) {
-    pax.value = "8";
+  const selected = selectableBackdrops.get(deco.value);
+  const max = selected?.max ?? 15;
+  const previous = Number(pax.value) || 8;
+  pax.replaceChildren();
+  for (let n=1;n<=max;n++) {
+    pax.add(new Option(n + (bookingLanguage === 'en' ? (n===1?' guest':' guests') : ' orang'),String(n)));
   }
-
-  // Tukar nota mengikut dekorasi
-  const note = document.getElementById("pax-limit-note");
-
-  if (deco.value === "Klasik") {
-    note.textContent =
-      tr(" Klasik: maksimum 25 orang dengan 2 slot.");
-  } else if (deco.value === "Minimal") {
-    note.textContent =
-      tr(" Minimal: maksimum 15 orang.");
-  } else {
-    note.textContent = "";
-  }
+  pax.value = String(Math.min(previous,max));
+  const note = document.getElementById('pax-limit-note');
+  note.textContent = selected ? ' ' + selected.name + (bookingLanguage === 'en' ? ': maximum ' : ': maksimum ') + max + (bookingLanguage === 'en' ? ' guests.' : ' orang.') : '';
+  if (selected && !['klasik','minimal'].includes(deco.value)) note.textContent += bookingLanguage === 'en' ? ' Availability testing only; checkout not enabled yet.' : ' Ujian slot sahaja; pembayaran belum diaktifkan.';
+  if (selected && max > 15) note.textContent += bookingLanguage === 'en' ? ' Two sessions required above 15 guests.' : ' Dua slot diperlukan melebihi 15 orang.';
 }
 pax.addEventListener("change", updateSummary);
 
@@ -925,10 +908,10 @@ function updateContinueButton() {
         hasExtraSlot && !!extraSlotTime;
 
     const maxGuests =
-        deco.value === "Klasik" && secondSlotReady
-        ? 25 : 15;
+        Math.min(selectableBackdrops.get(deco.value)?.max ?? 0, secondSlotReady ? Infinity : 15);
 
     const ready =
+        ["klasik", "minimal"].includes(deco.value) &&
         !!deco.value &&
         !!date.value &&
         date.checkValidity() &&
