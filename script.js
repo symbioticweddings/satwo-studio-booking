@@ -350,7 +350,13 @@ async function loadPublishedCollections() {
     };
     grid.replaceChildren(node('p', '', en ? 'Loading collections…' : 'Memuatkan koleksi…'));
     try {
-        const {data,error} = await supabaseClient.rpc('satwo_get_published_backdrops');
+        const configRequest = Promise.resolve(supabaseClient.rpc('satwo_get_public_backdrop_config')).then(({data,error}) => {
+            if (error || !data || typeof data !== 'object' || Array.isArray(data)) throw error || new Error('Invalid public pricing');
+            return data;
+        }).catch(error => { console.warn('Public pricing unavailable',error); return {}; });
+        const [{data,error}, publicConfig] = await Promise.all([
+            supabaseClient.rpc('satwo_get_published_backdrops'), configRequest
+        ]);
         if (error || !data || typeof data !== 'object' || Array.isArray(data)) throw error || new Error('Invalid collections');
         const entries = Object.entries(data).filter(([id,item]) => /^[a-z0-9][a-z0-9_-]{0,63}$/.test(id) && item?.visible === true).sort((a,b)=>a[1].display_order-b[1].display_order || a[0].localeCompare(b[0]));
         const count = document.getElementById('published-backdrop-count');
@@ -368,12 +374,21 @@ async function loadPublishedCollections() {
             const content = node('div','deco-content');
             content.append(node('span','eyebrow',(en?'COLLECTION ':'KOLEKSI ')+String(i+1).padStart(2,'0')),node('h3','',name),node('p','',description));
             const legacy = {klasik:'Klasik',minimal:'Minimal'};
+            const config = Object.hasOwn(publicConfig,id) ? publicConfig[id] : null;
+            const amount = config?.base_price;
+            if (config?.id === id && typeof amount === 'number' && Number.isFinite(amount) && amount >= 0) {
+                const formatted = amount.toLocaleString('en-MY',{minimumFractionDigits: Number.isInteger(amount)?0:2,maximumFractionDigits:2});
+                content.append(node('span','price',(en?'From RM':'Dari RM')+formatted+(en?' / session':' / sesi')));
+            } else {
+                content.append(node('span','price',en?'Price unavailable':'Harga belum tersedia'));
+            }
+            // Preserve legacy selection during the closed-booking migration.
+            // Registry flags must not activate new booking routes until server integration.
             if (Object.hasOwn(legacy,id)) {
-                content.append(node('span','price',en?'From RM160 / session':'Dari RM160 / sesi'));
                 const button = node('button','select-button',(en?'Select ':'Pilih ')+name);
                 button.type='button'; button.dataset.deco=legacy[id]; content.append(button);
             } else {
-                content.append(node('span','price',en?'Booking not available yet':'Tempahan belum tersedia'));
+                content.append(node('span','',en?'Booking not available yet':'Tempahan belum tersedia'));
             }
             card.append(image,content); grid.append(card);
             const validPath = path => typeof path === 'string' && path.startsWith(id+'/') && /^[A-Za-z0-9_-]{1,150}\.(jpg|jpeg|png|webp)$/.test(path.slice(id.length+1));
