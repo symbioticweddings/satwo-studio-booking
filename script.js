@@ -876,7 +876,6 @@ function updatePaxOptions() {
   pax.value = String(Math.min(previous,max));
   const note = document.getElementById('pax-limit-note');
   note.textContent = selected ? ' ' + selected.name + (bookingLanguage === 'en' ? ': maximum ' : ': maksimum ') + max + (bookingLanguage === 'en' ? ' guests.' : ' orang.') : '';
-  if (selected && !['klasik','minimal'].includes(deco.value)) note.textContent += bookingLanguage === 'en' ? ' Availability testing only; checkout not enabled yet.' : ' Ujian slot sahaja; pembayaran belum diaktifkan.';
   if (selected && max > 15) note.textContent += bookingLanguage === 'en' ? ' Two sessions required above 15 guests.' : ' Dua slot diperlukan melebihi 15 orang.';
 }
 pax.addEventListener("change", updateSummary);
@@ -911,7 +910,8 @@ function updateContinueButton() {
         Math.min(selectableBackdrops.get(deco.value)?.max ?? 0, secondSlotReady ? Infinity : 15);
 
     const ready =
-        ["klasik", "minimal"].includes(deco.value) &&
+        !!privateTestKey &&
+        selectableBackdrops.has(deco.value) &&
         !!deco.value &&
         !!date.value &&
         date.checkValidity() &&
@@ -997,7 +997,7 @@ const paymentStep =
 const backToCustomerBtn =
     document.getElementById("back-to-customer");
 
-const depositPerSlot = 50;
+
 
 function updatePaymentSummary() {
     voucherApproved = ""; voucherSequence++;
@@ -1012,7 +1012,7 @@ function updatePaymentSummary() {
         totalPrice.textContent.replace(/[^0-9.]/g, "")
     );
 
-    const deposit = slotCount * depositPerSlot;
+    const deposit = Math.min(bookingTotal, slotCount * Number(selectableBackdrops.get(deco.value)?.config?.deposit_amount ?? 50));
     const balance = bookingTotal - deposit;
 
     document.getElementById("payment-slots")
