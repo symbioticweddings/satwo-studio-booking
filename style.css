@@ -1282,3 +1282,47 @@ footer span {
 /* Restore original footer studio name with spacing above contact buttons. */
 footer > h2 { margin: 0 0 24px; }
 @media (max-width: 480px) { footer > h2 { margin-bottom: 18px; } }
+footer {
+    padding: 36px 20px;
+}
+
+footer > h2,
+.published-typography footer > h2 {
+    margin: 0 0 20px;
+}
+
+.footer-contact {
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.footer-contact a {
+    box-sizing: border-box;
+    width: 170px;
+    min-height: 44px;
+}
+
+.footer-social {
+    margin-bottom: 8px;
+}
+
+footer > span {
+    margin-top: 8px;
+}
+
+@media (max-width: 480px) {
+    footer {
+        padding: 28px 16px;
+    }
+
+    .published-typography footer > h2,
+    footer > h2 {
+        font-size: 20px;
+        margin-bottom: 18px;
+    }
+
+    .footer-contact a {
+        width: min(145px, 46%);
+        min-height: 42px;
+    }
+}
