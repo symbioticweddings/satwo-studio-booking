@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#f5f1e9">
     <title>SA'TWO STUDIO | Koleksi Raya 2027</title>
-    <link rel="stylesheet" href="style.css?v=26h6">
+    <link rel="stylesheet" href="style.css?v=31c3">
     <style>
     @media (max-width: 600px) {
         main .session-info { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0; padding:20px 8px; }
@@ -419,7 +419,7 @@ class="primary-button" disabled>
         </p>
 <div class="terms-agreement">
 
-    <input type="checkbox" id="agree-terms">
+    <input type="checkbox" id="agree-terms" disabled>
 
     <div>
         <label for="agree-terms">
@@ -434,6 +434,7 @@ class="primary-button" disabled>
     </div>
 
 </div>
+<p id="terms-status" role="status"></p>
         <button type="button"
             id="back-to-customer"
             class="secondary-button">
@@ -461,33 +462,8 @@ class="primary-button" disabled>
 
     <h2 id="terms-title">Terma &amp; Syarat Tempahan</h2>
 
-    <div class="terms-content">
-
-        <h3>01. Tempahan &amp; Deposit</h3>
-        <p>
-            Deposit sebanyak RM50 bagi setiap slot
-            diperlukan untuk mengesahkan tempahan.
-        </p>
-
-        <h3>02. Sesi Fotografi</h3>
-        <p>
-            Setiap sesi fotografi berdurasi 20 minit.
-        </p>
-
-        <h3>03. Caj Tambahan</h3>
-        <p>
-            Caj tambahan RM15 dikenakan bagi setiap
-            orang selepas 8 orang. Kanak-kanak
-            di bawah umur 5 tahun tidak dikira
-            dalam jumlah orang.
-        </p>
-
-        <p>
-            Terma dan syarat penuh akan dikemas kini
-            sebelum tempahan rasmi dibuka.
-        </p>
-
-    </div>
+    <div class="terms-content"></div>
+    <p id="terms-version"></p>
 
     <button type="button"
             id="close-terms"
@@ -504,7 +480,7 @@ class="primary-button" disabled>
     <span>© 2027 sa'two studio. Hak cipta terpelihara.</span>
 </footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="script.js?v=30h27b1" defer></script>
+<script src="script.js?v=31c3" defer></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
 
 <dialog id="backdrop-lightbox" aria-labelledby="gallery-title">

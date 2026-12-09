@@ -11,6 +11,7 @@ const supabaseClient = window.supabase.createClient(
 );
 // Published website appearance; never read or apply admin drafts.
 let bookingLanguage = 'ms';
+let publishedTerms = null;
 const bookingCopy = {
   "Pilihan dekorasi": "Select a setting",
   "Pilih dekorasi": "Select a setting",
@@ -423,7 +424,7 @@ async function loadPublishedCollections() {
         grid.replaceChildren(node('p','',en?'Unable to load collections. Please refresh.':'Koleksi tidak dapat dimuatkan. Sila muat semula.'));
     }
 }
-void loadBookingLanguage().then(()=>Promise.all([loadPublishedColours(),loadPublishedCollections()]));
+void loadBookingLanguage().then(()=>Promise.all([loadPublishedColours(),loadPublishedCollections(),loadPublishedTerms()]));
 
 // Temporary private testing access. Key stays in memory only.
 let privateTestKey = "";
@@ -1072,8 +1073,27 @@ const closeTermsBtn = document.getElementById("close-terms");
 const agreeTerms = document.getElementById("agree-terms");
 const payDepositBtn = document.getElementById("pay-deposit");
 
-openTermsBtn.addEventListener("click", () => {
-    termsDialog.showModal();
+async function loadPublishedTerms() {
+    const status = document.getElementById('terms-status');
+    try {
+        const {data,error} = await supabaseClient.rpc('satwo_get_published_terms');
+        const version = Number(data?.version), content = data?.content?.[bookingLanguage];
+        if(error || !Number.isSafeInteger(version) || version < 1 || typeof content?.title !== 'string' || !content.title.trim() || typeof content?.body !== 'string' || !content.body.trim()) throw Error('Terms unavailable');
+        if(publishedTerms?.version !== version || publishedTerms?.language !== bookingLanguage) agreeTerms.checked = false;
+        publishedTerms = {version, language:bookingLanguage};
+        document.getElementById('terms-title').textContent = content.title;
+        document.querySelector('.terms-content').textContent = content.body;
+        document.getElementById('terms-version').textContent = (bookingLanguage==='en'?'Version ':'Versi ')+version;
+        status.textContent = ''; agreeTerms.disabled = false;
+    } catch {
+        publishedTerms = null; agreeTerms.checked = false; agreeTerms.disabled = true;
+        status.textContent = bookingLanguage==='en'?'Terms unavailable. Open the terms to retry.':'Terma tidak tersedia. Buka terma untuk cuba semula.';
+    }
+    updateDepositButton();
+}
+openTermsBtn.addEventListener("click", async () => {
+    if(!publishedTerms) await loadPublishedTerms();
+    if(publishedTerms) termsDialog.showModal();
 });
 
 closeTermsBtn.addEventListener("click", () => {
@@ -1081,7 +1101,7 @@ closeTermsBtn.addEventListener("click", () => {
 });
 
 function updateDepositButton() {
-    payDepositBtn.disabled = !agreeTerms.checked || !securityToken || submitting || continueBookingBtn.disabled || (voucherInput.value.trim() !== "" && voucherApproved !== voucherSignature());
+    payDepositBtn.disabled = !publishedTerms || !agreeTerms.checked || !securityToken || submitting || continueBookingBtn.disabled || (voucherInput.value.trim() !== "" && voucherApproved !== voucherSignature());
 }
 
 agreeTerms.addEventListener("change", updateDepositButton);
@@ -1169,9 +1189,9 @@ document.getElementById("check-voucher").onclick = async () => {
 payDepositBtn.addEventListener("click", async () => {
     validateCustomerForm(); updateContinueButton();
     if (voucherInput.value.trim() && voucherApproved !== voucherSignature()) { updateDepositButton(); return; }
-    if (submitting || !securityToken || !agreeTerms.checked || paymentBtn.disabled || continueBookingBtn.disabled) return;
+    if (submitting || !publishedTerms || !securityToken || !agreeTerms.checked || paymentBtn.disabled || continueBookingBtn.disabled) return;
     const slots = [time.value, ...(hasExtraSlot ? [extraSlotTime] : [])].map(t => ({deco:deco.value.toLowerCase(),booking_date:date.value,slot_time:t,pax:Number(pax.value)}));
-    const payload = {customer_name:nameInput.value.trim(),phone:phoneInput.value,email:emailInput.value.trim(),notes:document.getElementById("customer-note").value,voucher_code:document.getElementById("voucher-code").value.trim().toUpperCase(),terms_accepted:true,slots};
+    const payload = {customer_name:nameInput.value.trim(),phone:phoneInput.value,email:emailInput.value.trim(),notes:document.getElementById("customer-note").value,voucher_code:document.getElementById("voucher-code").value.trim().toUpperCase(),terms_accepted:true,terms_version:publishedTerms.version,terms_language:publishedTerms.language,slots};
     const serialized = JSON.stringify(payload);
     if (lastPayload !== serialized) {requestKey = crypto.randomUUID(); lastPayload = serialized;}
     submitting = true; updateDepositButton(); backToCustomerBtn.disabled = true;
@@ -1179,6 +1199,13 @@ payDepositBtn.addEventListener("click", async () => {
     try {
         const response = await fetch(SUPABASE_URL + "/functions/v1/customer-create-booking", {method:"POST",headers:{"Content-Type":"application/json",apikey:SUPABASE_KEY,...(privateTestKey ? {"x-private-test-key":privateTestKey} : {})},body:JSON.stringify({...payload,idempotency_key:requestKey,turnstile_token:securityToken}),signal:AbortSignal.timeout(45000)});
         const result = await response.json();
+        if (result.code === 'TERMS_VERSION_CHANGED' || result.code === 'TERMS_REQUIRED') {
+            agreeTerms.checked = false; publishedTerms = null; agreeTerms.disabled = true;
+            await loadPublishedTerms();
+            checkoutMessage.textContent = bookingLanguage==='en'?'Terms updated. Please review and agree again.':'Terma dikemas kini. Sila semak dan bersetuju semula.';
+            if(publishedTerms) termsDialog.showModal();
+            return;
+        }
         if (!response.ok || result.success !== true) {checkoutMessage.textContent = ((bookingLanguage === "en" ? tr("Tempahan tidak dapat diproses.") : result.message || tr("Tempahan tidak dapat diproses."))) + (result.retry_same_request ? tr(" Cuba semula tanpa mengubah maklumat.") : ""); return;}
         const checkout = new URL(result.checkout_url);
         if (checkout.protocol !== "https:" || checkout.hostname !== "gate.chip-in.asia" || checkout.port || checkout.username || checkout.password) throw new Error("Invalid checkout");
