@@ -257,3 +257,25 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
 
 .dashboard #photoPanel .photo-tabs button.photo-active{background:#686e50!important;color:#fff!important;border-color:#686e50!important}.dashboard #photoPanel .photo-filters{grid-template-columns:minmax(150px,2fr) minmax(130px,1fr) minmax(130px,1fr) auto auto}.dashboard #photoPanel .photo-filters>button{width:auto;padding-inline:16px}.dashboard .whatsapp-template-editor textarea{font:inherit;width:100%;box-sizing:border-box;resize:vertical}.dashboard .whatsapp-template-editor form{display:grid;gap:12px;max-width:780px}.dashboard .whatsapp-template-editor .photo-controls button{flex:0 1 auto;width:auto}.dashboard .photo-dialog textarea{font:inherit}@media(max-width:800px){.dashboard #photoPanel .photo-filters{grid-template-columns:1fr 1fr}}
 .dashboard .notification-template{border:1px solid #deded3;border-radius:8px;padding:14px;margin:12px 0;max-width:800px}.dashboard .notification-template summary{cursor:pointer;font-weight:600}.dashboard .notification-template form{margin-top:14px}.dashboard .whatsapp-template-editor input[type=time]{display:block;max-width:220px;margin-top:8px}.dashboard .whatsapp-template-editor form>button{justify-self:start;width:auto}
+
+/* Notifications: compact, scoped layout polish */
+.dashboard .whatsapp-template-editor{width:100%;max-width:1100px;box-sizing:border-box}
+.dashboard .whatsapp-template-editor .notification-template{max-width:none;margin:8px 0;padding:12px 16px}
+.dashboard .whatsapp-template-editor .notification-template form{max-width:none;gap:8px;margin-top:12px}
+.dashboard .whatsapp-template-editor form>label{margin:0}
+.dashboard .whatsapp-template-editor form>strong{font-size:15px;line-height:1.4;margin:4px 0 0}
+.dashboard .whatsapp-template-editor textarea{min-height:140px;line-height:1.5;padding:10px}
+.dashboard .whatsapp-template-editor .photo-controls{gap:6px;margin:0}
+.dashboard .whatsapp-template-editor .photo-controls button{padding:7px 10px;min-height:32px}
+.dashboard .whatsapp-template-editor .photo-message{margin:0;line-height:1.5;font-size:13px}
+.dashboard .whatsapp-template-editor p[role=status]{margin:0;min-height:0}
+.dashboard .whatsapp-template-editor p[role=status]:empty{display:none}
+.dashboard .whatsapp-template-editor>h2+p{background:#eeeee4;border:1px solid #deded3;border-radius:8px;padding:10px 14px;text-align:left;margin:8px 0 14px}
+.dashboard .whatsapp-template-editor>h3{font-size:16px;margin:16px 0 10px}
+.dashboard .whatsapp-template-editor>form{display:grid;grid-template-columns:minmax(180px,260px) auto;align-items:end;justify-content:start;gap:8px 12px;max-width:none}
+.dashboard .whatsapp-template-editor>form>label{grid-column:1;grid-row:1}
+.dashboard .whatsapp-template-editor>form>button{grid-column:2;grid-row:1;margin:0;align-self:end}
+.dashboard .whatsapp-template-editor>form>p{grid-column:1/-1;grid-row:2}
+.dashboard .whatsapp-template-editor>form+h3{border-top:1px solid #deded3;padding-top:16px}
+.dashboard .whatsapp-template-editor>h3+p{text-align:left;margin:8px 0}
+@media(max-width:540px){.dashboard .whatsapp-template-editor>form{grid-template-columns:minmax(0,1fr)}.dashboard .whatsapp-template-editor>form>button{grid-column:1;grid-row:2}.dashboard .whatsapp-template-editor>form>p{grid-row:3}.dashboard .whatsapp-template-editor .notification-template{padding:10px}}
