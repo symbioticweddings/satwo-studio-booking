@@ -424,7 +424,7 @@ async function loadPublishedCollections() {
         grid.replaceChildren(node('p','',en?'Unable to load collections. Please refresh.':'Koleksi tidak dapat dimuatkan. Sila muat semula.'));
     }
 }
-void loadBookingLanguage().then(()=>Promise.all([loadPublishedColours(),loadPublishedCollections(),loadPublishedTerms()]));
+void loadBookingLanguage().then(()=>Promise.all([loadPublishedColours(),loadPublishedCollections(),loadPublishedTerms(),loadFooterContacts()]));
 
 // Temporary private testing access. Key stays in memory only.
 let privateTestKey = "";
@@ -1220,3 +1220,12 @@ payDepositBtn.addEventListener("click", async () => {
     } catch {checkoutMessage.textContent = tr("Sambungan terganggu. Cuba semula tanpa mengubah maklumat.");}
     finally {submitting = false; securityToken = ""; backToCustomerBtn.disabled = false; if (widgetId !== null) window.turnstile.reset(widgetId); updateDepositButton();}
 });
+
+async function loadFooterContacts(){
+ const {data,error}=await supabaseClient.rpc('satwo_get_footer_contacts');if(error||!data)return;
+ const icons={whatsapp:'<path d="M20 11.5a8 8 0 0 1-12 7L4 20l1.2-4A8 8 0 1 1 20 11.5Z"/><path d="M9 8c-2 2 3 7 5 6l1-1-2-1-1 1-2-2 1-1-1-2Z"/>',location:'<path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',instagram:'<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".7"/>',facebook:'<path d="M14 21v-8h3l.5-4H14V7c0-1 .5-2 2-2h2V2h-3c-3 0-5 2-5 5v2H7v4h3v8"/>',tiktok:'<path d="M14 3v13a5 5 0 1 1-5-5v3a2 2 0 1 0 2 2V3h3c1 3 3 4 6 4v3c-2 0-4-1-6-2"/>'};
+ const safe=v=>{try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}};
+ let phone=String(data.whatsapp_number||'').replace(/[\s()+-]/g,'');if(phone.startsWith('0'))phone='60'+phone.slice(1);
+ const items=[['whatsapp',/^\d{8,15}$/.test(phone)?'https://wa.me/'+phone:null,bookingLanguage==='en'?'WhatsApp Us':'WhatsApp Kami'],['location',safe(data.google_maps_url),bookingLanguage==='en'?'Studio Location':'Lokasi Studio'],['instagram',safe(data.instagram_url),'Instagram'],['facebook',safe(data.facebook_url),'Facebook'],['tiktok',safe(data.tiktok_url),'TikTok']];
+ for(const [key,url,label] of items){if(!url||data['show_'+key]==='false')continue;const group=document.getElementById(key==='whatsapp'||key==='location'?'footer-contact':'footer-social');const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label',label);a.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+icons[key]+'</svg>';if(group.id==='footer-contact')a.append(document.createTextNode(label));group.append(a);group.hidden=false;}
+}
