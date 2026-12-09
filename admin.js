@@ -2,7 +2,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const db=createClient('https://llqzgseaxhrgpihphhcq.supabase.co','sb_publishable_gzfwRj5_LJn7PPUCCQsmLw_4z7tymZt',{auth:{persistSession:true,storageKey:"satwo-admin-session",autoRefreshToken:true,detectSessionInUrl:false}});
 const $=id=>document.getElementById(id);let factorId=null,busy=false;
 const navKey='satwo-admin-navigation-v1';
-function readNav(){try{const v=JSON.parse(sessionStorage.getItem(navKey)||'null');if(v&&Number.isInteger(v.page)&&v.page>=0&&v.page<=9)return {page:v.page,sub:v.page===8&&['general','appearance','backdrops','language','pricing'].includes(v.sub)?v.sub:'',backdrop:v.page===8&&v.sub==='backdrops'?v.backdrop:null};}catch{}return {page:0,sub:''};}
+function readNav(){try{const v=JSON.parse(sessionStorage.getItem(navKey)||'null');if(v&&Number.isInteger(v.page)&&v.page>=0&&v.page<=9)return {page:v.page,sub:v.page===8&&['general','appearance','backdrops','language','pricing','whatsapp'].includes(v.sub)?v.sub:'',backdrop:v.page===8&&v.sub==='backdrops'?v.backdrop:null};}catch{}return {page:0,sub:''};}
 function saveNav(page,sub='',backdrop=null){try{sessionStorage.setItem(navKey,JSON.stringify({page,sub,backdrop}));}catch{}}
 function clearNav(){try{sessionStorage.removeItem(navKey);}catch{}}
 async function restoreNav(a,route){navigate(route.page);const loaders=[loadOverview,()=>loadBookings(0),loadSchedule,loadPayments,loadShooters,loadFrames,loadVouchers,loadReport,()=>loadLanguageSettings(a,route.sub,route.backdrop),loadPhotoDeliveries];await loaders[route.page]();if(route.page!==0){try{const {data,error}=await db.rpc('get_studio_dashboard');if(!error&&data&&!$('ready').hidden){const state=data.booking_enabled===true?tr('BUKA'):data.booking_enabled===false?tr('TUTUP'):'—';$('bookingStatus').textContent='Public booking: '+state;$('systemBooking').textContent='Booking: '+state;}}catch{}}}
@@ -437,9 +437,9 @@ async function loadLanguageSettings(a,restoreSub='',restoreBackdrop=null){
  language.style.display='none';
  if(restoreSub==='language')showLanguage(true);
  for(const [i,item] of items.entries()){
-  const active=i===7||([0,1,2,3].includes(i)&&a.role==='owner');
+  const active=i===7||([0,1,2,3,5].includes(i)&&a.role==='owner');
   const tile=sh_se(active?'button':'div','',grid,'settings-tile');
-  if(active){tile.type='button';tile.onclick=()=>{if(i===0){openGeneralSettings(body,grid,language,copy);return;}if(i===1){openAppearance(body,grid,language,copy);return;}if(i===2){openBackdrops(body,grid,language,copy);return;}if(i===3){openPricing(body,grid,language,copy);return;}showLanguage(true);};}
+  if(active){tile.type='button';tile.onclick=()=>{if(i===0){openGeneralSettings(body,grid,language,copy);return;}if(i===1){openAppearance(body,grid,language,copy);return;}if(i===2){openBackdrops(body,grid,language,copy);return;}if(i===3){openPricing(body,grid,language,copy);return;}if(i===5){run(()=>openWhatsAppTemplates(body,grid,language,copy));return;}showLanguage(true);};}
   const ico=sh_se('span','',tile,'settings-icon');ico.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+item[4]+'"/></svg>';
   const words=sh_se('span','',tile,'settings-copy');sh_se('strong',copy(item[0],item[1]),words);sh_se('span',copy(item[2],item[3]),words,'settings-desc');
   sh_se('span',active?'›':copy('Akan datang','Coming soon'),tile,'settings-state');
@@ -472,7 +472,7 @@ async function loadLanguageSettings(a,restoreSub='',restoreBackdrop=null){
    }catch(err){status.textContent=tr('Gagal menyimpan: ')+err.message;}finally{admin.disabled=booking.disabled=false;}
   });};
  }catch(err){status.textContent=tr('Gagal memuatkan tetapan: ')+err.message;}
- if(body.isConnected&&a.role==='owner'){const openers={general:openGeneralSettings,appearance:openAppearance,backdrops:openBackdrops,pricing:openPricing};if(Object.hasOwn(openers,restoreSub))await openers[restoreSub](body,grid,language,copy,restoreBackdrop);}
+ if(body.isConnected&&a.role==='owner'){const openers={general:openGeneralSettings,appearance:openAppearance,backdrops:openBackdrops,pricing:openPricing,whatsapp:openWhatsAppTemplates};if(Object.hasOwn(openers,restoreSub))await openers[restoreSub](body,grid,language,copy,restoreBackdrop);}
 }
 
 async function openGeneralSettings(body,grid,language,copy){
@@ -732,25 +732,54 @@ async function loadPhotoDeliveries(){
  const ids=new Set([...Object.keys(backdropNames),...data.rows.flatMap(r=>r.slots.map(s=>s.deco)),...(f.deco?[f.deco]:[])]);for(const id of ids)sh_se('option',decoLabel(id),deco).value=id;deco.value=f.deco;
  sh_se('button',t('Cari','Search'),form).type='submit';sh_sb(form,'Reset',async()=>{Object.assign(f,{search:'',date:'',deco:'',page:0});await loadPhotoDeliveries();});
  form.onsubmit=e=>{e.preventDefault();run(async()=>{Object.assign(f,{search:q.value.trim(),date:date.value,deco:deco.value,page:0});await loadPhotoDeliveries();});};
- const w=sh_se('div','',p,'tableScroll');table(w,[t('No. tempahan','Booking no.'),t('Pelanggan','Customer'),t('Sesi','Sessions'),...(f.status==='delivered'?[t('Dihantar pada','Delivered at')]:[]),t('Tindakan','Actions')],data.rows.map(r=>[r.booking_ref,r.customer_name,r.slots.map(s=>s.date+' · '+timeLabel(s.time)+' · '+decoLabel(s.deco)).join(' / '),...(f.status==='delivered'?[adminDateTime(r.delivered_at)]:[]),'']));
+ const w=sh_se('div','',p,'tableScroll');table(w,[t('No. tempahan','Booking no.'),t('Pelanggan','Customer'),t('Sesi','Sessions'),...(f.status==='delivered'?[t('Dihantar pada','Delivered at')]:[]),t('Tindakan','Actions')],data.rows.map(r=>[r.booking_ref,r.customer_name,r.slots.map(s=>s.date.split('-').reverse().join('/')+' · '+timeLabel(s.time)+' · '+decoLabel(s.deco)).join(' / '),...(f.status==='delivered'?[adminDateTime(r.delivered_at)]:[]),'']));
  w.querySelectorAll('tbody tr').forEach((row,i)=>sh_sb(row.lastElementChild,f.status==='delivered'?t('Lihat','View'):t('Urus','Manage'),async()=>openPhotoDelivery(data.rows[i])));
  const pager=sh_se('div','',p,'pager');sh_se('span',`${f.page+1} / ${Math.max(1,Math.ceil(data.total/25))}`,pager);sh_sb(pager,t('Sebelumnya','Previous'),async()=>{if(f.page>0){f.page--;await loadPhotoDeliveries();}});sh_sb(pager,t('Seterusnya','Next'),async()=>{if((f.page+1)*25<data.total){f.page++;await loadPhotoDeliveries();}});
 }
-function openPhotoDelivery(r){
+async function openPhotoDelivery(r){
+ const master=r.delivery_status==='delivered'?null:await getPhotoMaster();
+ if($('photoPanel').hidden||$('ready').hidden)return;
  const t=photoText,p=$('photoPanel'),d=sh_se('dialog','',p,'shooter-popup photo-dialog');d.addEventListener('close',()=>d.remove(),{once:true});
  sh_se('h3',r.booking_ref,d);sh_se('p',r.customer_name+' · '+r.phone,d);
  const input=sh_sf(d,'Google Drive link',r.drive_url||'','url');input.maxLength=2048;
- const template=sh_se('textarea','',sh_se('label',t('Mesej WhatsApp (boleh edit)','WhatsApp message (editable)'),d));template.rows=8;template.value=photoDefault;
- sh_se('small',t('Gunakan {drive_url}, {booking_ref}, {customer_name}. Bahasa mesej tidak diterjemahkan.','Use {drive_url}, {booking_ref}, {customer_name}. Message language is not translated.'),d);
+ const previewLabel=sh_se('strong',t('Pratonton mesej WhatsApp','WhatsApp message preview'),d);
  const preview=sh_se('pre','',d,'photo-message');const status=sh_se('p','',d);status.setAttribute('role','status');
- const render=()=>{preview.textContent=template.value.replace(/\{(drive_url|booking_ref|customer_name)\}/g,(_,k)=>({drive_url:input.value.trim(),booking_ref:r.booking_ref,customer_name:r.customer_name}[k]));};input.oninput=template.oninput=render;render();
+ const render=()=>{preview.textContent=renderPhotoMessage(master||'',{drive_url:input.value.trim(),booking_ref:r.booking_ref,customer_name:r.customer_name});};input.oninput=render;render();
  const controls=sh_se('div','',d,'photo-controls');let saved=r.drive_url||'',opened=false;
  const valid=()=>/^https:\/\/drive\.google\.com\/[^\s]+$/.test(input.value.trim())&&input.value.trim().length<=2048;
  const save=async()=>{if(!valid())throw Error(t('Pautan Google Drive tidak sah.','Invalid Google Drive link.'));const result=await frameRpc('admin_save_photo_delivery',{p_booking_id:r.id,p_drive_url:input.value.trim()});if(!result?.success)throw Error('Save failed');saved=result.delivery.drive_url;opened=false;status.textContent=t('Pautan disimpan.','Link saved.');};
- if(r.delivery_status==='delivered'){input.readOnly=true;template.parentElement.hidden=true;preview.hidden=true;sh_se('p',t('Dihantar: ','Delivered: ')+adminDateTime(r.delivered_at),d);}else{
+ if(r.delivery_status==='delivered'){input.readOnly=true;previewLabel.hidden=true;preview.hidden=true;sh_se('p',t('Dihantar: ','Delivered: ')+adminDateTime(r.delivered_at),d);}else{
  sh_sb(controls,t('Simpan pautan','Save link'),save);
- sh_sb(controls,t('Buka WhatsApp','Open WhatsApp'),async()=>{if(!valid()||saved!==input.value.trim())throw Error(t('Simpan pautan dahulu.','Save link first.'));if(!preview.textContent.includes(saved))throw Error(t('Masukkan pautan dalam mesej.','Include the link in the message.'));let phone=String(r.phone||'').replace(/\D/g,'');if(/^01\d{8,9}$/.test(phone))phone='6'+phone;if(!/^601\d{8,9}$/.test(phone))throw Error('Invalid phone number');window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(preview.textContent),'_blank','noopener,noreferrer');opened=true;status.textContent=t('Sahkan selepas mesej dihantar.','Confirm after sending the message.');});
+ sh_sb(controls,t('Buka WhatsApp','Open WhatsApp'),async()=>{if(!valid()||saved!==input.value.trim())throw Error(t('Simpan pautan dahulu.','Save link first.'));if(!preview.textContent.includes(saved))throw Error(t('Masukkan pautan dalam mesej.','Include the link in the message.'));let phone=String(r.phone||'').replace(/\D/g,'');if(/^01\d{8,9}$/.test(phone))phone='6'+phone;if(!/^601\d{8,9}$/.test(phone))throw Error('Invalid phone number');window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(preview.textContent.toWellFormed?preview.textContent.toWellFormed():preview.textContent),'_blank','noopener,noreferrer');opened=true;status.textContent=t('Sahkan selepas mesej dihantar.','Confirm after sending the message.');});
  sh_sb(controls,t('Sahkan dihantar','Confirm sent'),async()=>{if(!opened||saved!==input.value.trim())throw Error(t('Buka WhatsApp dahulu.','Open WhatsApp first.'));if(!confirm(t('Mesej sudah dihantar kepada pelanggan?','Has the message been sent to the customer?')))return;const result=await frameRpc('admin_mark_photo_delivered',{p_booking_id:r.id,p_drive_url:saved});if(!result?.success)throw Error('Confirmation failed');d.close();await loadPhotoDeliveries();});
  }
  sh_sb(controls,t('Tutup','Close'),async()=>d.close());d.showModal();
+}
+
+function renderPhotoMessage(body,values){return body.replace(/\{(drive_url|booking_ref|customer_name)\}/g,(_,k)=>values[k]||'');}
+async function getPhotoMaster(){const data=await frameRpc('admin_get_whatsapp_template',{p_template_key:'photo_delivery'});const text=data?.template?.message_body;if(typeof text!=='string'||!text.includes('{drive_url}'))throw Error(photoText('Templat WhatsApp tidak sah.','Invalid WhatsApp template.'));return text;}
+async function openWhatsAppTemplates(body,grid,language,copy){
+ grid.hidden=true;language.style.display='none';saveNav(8,'whatsapp');
+ const panel=sh_se('section','',body,'whatsapp-template-editor');
+ const back=sh_se('button',copy('‹ Kembali ke tetapan','‹ Back to settings'),panel,'general-back');back.type='button';back.onclick=()=>{panel.remove();grid.hidden=false;saveNav(8);};
+ sh_se('h2',copy('Notifikasi','Notifications'),panel);
+ sh_se('p',copy('WhatsApp API belum disambungkan. Notifikasi automatik tidak aktif.','WhatsApp API not connected. Automatic notifications are disabled.'),panel);
+ const status=sh_se('p',copy('Memuatkan…','Loading…'),panel);status.setAttribute('role','status');
+ const common=['customer_name','booking_ref'];
+ const configs=[['booking_confirmation','Pengesahan tempahan','Booking Confirmation',[...common,'session_details','total_amount','amount_paid','balance_amount']],['booking_reminder','Peringatan tempahan','Booking Reminder',[...common,'session_details','balance_amount','studio_location']],['photo_delivery','Penghantaran gambar','Photo Delivery',[...common,'drive_url']]];
+ const samples={customer_name:'Ahmad',booking_ref:'ST-K0002',session_details:'10/03/2027 · 3:00 PM · Klasik',total_amount:'160.00',amount_paid:'50.00',balance_amount:'110.00',studio_location:'[Lokasi studio]',drive_url:'https://drive.google.com/drive/folders/example'};
+ try{const results=await Promise.all(configs.map(c=>frameRpc('admin_get_whatsapp_template',{p_template_key:c[0]})));if(!panel.isConnected)return;
+ if(results.some(r=>!r?.success||typeof r.template?.message_body!=='string'))throw Error('Template unavailable');status.textContent='';
+ for(const [i,c] of configs.entries()){
+ const [key,ms,en,keys]=c;const data=results[i].template;
+ const section=sh_se('details','',panel,'notification-template');sh_se('summary',copy(ms,en),section);
+ const form=sh_se('form','',section);const area=sh_se('textarea','',sh_se('label',copy('Mesej','Message'),form));area.rows=10;area.maxLength=4000;area.required=true;area.value=data.message_body;
+ const tokens=sh_se('div','',form,'photo-controls');for(const k of keys){const token='{'+k+'}';const b=sh_se('button',token,tokens,'secondary');b.type='button';b.onclick=()=>{area.setRangeText(token,area.selectionStart,area.selectionEnd,'end');render();area.focus();};}
+ sh_se('small',copy('Bahasa mesej tidak diterjemahkan.','Message language is not translated.'),form);
+ sh_se('strong',copy('Pratonton contoh','Sample preview'),form);const preview=sh_se('pre','',form,'photo-message');const render=()=>{preview.textContent=area.value.replace(/\{([a-z_]+)\}/g,(m,k)=>keys.includes(k)?samples[k]:m);};area.oninput=render;render();
+ const feedback=sh_se('p','',form);feedback.setAttribute('role','status');const save=sh_se('button',copy('Simpan templat','Save template'),form);save.type='submit';form.onsubmit=e=>{e.preventDefault();run(async()=>{save.disabled=true;try{const result=await frameRpc('admin_save_whatsapp_template',{p_template_key:key,p_message_body:area.value});if(!result?.success)throw Error('Save failed');feedback.textContent=copy('Templat disimpan.','Template saved.');}catch(e){feedback.textContent=e.message;}finally{save.disabled=false;}});};
+ }
+ sh_se('h3',copy('Tetapan peringatan','Reminder Settings'),panel);const form=sh_se('form','',panel);const time=sh_se('input','',sh_se('label',copy('Waktu Malaysia (sehari sebelum sesi)','Malaysia time (one day before session)'),form));time.type='time';time.required=true;time.value=String(results[1].template.reminder_time||'10:00').slice(0,5);const feedback=sh_se('p','',form);feedback.setAttribute('role','status');const save=sh_se('button',copy('Simpan waktu','Save time'),form);save.type='submit';form.onsubmit=e=>{e.preventDefault();run(async()=>{save.disabled=true;try{const r=await frameRpc('admin_save_whatsapp_reminder_time',{p_reminder_time:time.value+':00'});if(!r?.success)throw Error('Save failed');feedback.textContent=copy('Waktu disimpan.','Time saved.');}catch(e){feedback.textContent=e.message;}finally{save.disabled=false;}});};
+ sh_se('h3',copy('Sejarah notifikasi','Notification History'),panel);sh_se('p',copy('Tersedia selepas integrasi API.','Available after API integration.'),panel);
+ }catch(e){status.textContent=e.message;}
 }
