@@ -281,3 +281,24 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
 @media(max-width:540px){.dashboard .whatsapp-template-editor>form{grid-template-columns:minmax(0,1fr)}.dashboard .whatsapp-template-editor>form>button{grid-column:1;grid-row:2}.dashboard .whatsapp-template-editor>form>p{grid-row:3}.dashboard .whatsapp-template-editor .notification-template{padding:10px}}
 
 .terms-editor label{display:grid;gap:6px;margin:12px 0}.terms-editor input,.terms-editor textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #c9c9bc;border-radius:7px;background:#fff;color:#333}.terms-editor textarea{resize:vertical;line-height:1.6}.terms-actions{display:flex;flex-wrap:wrap;gap:8px}.terms-preview-body{white-space:pre-wrap;overflow-wrap:anywhere}.terms-editor .general-section{margin-bottom:12px}
+
+/* 31B.2: scoped collection and terms layout polish */
+.dashboard #languageSettingsBody .backdrop-editor .backdrop-cards:not(.collection-single){max-width:none;margin:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:stretch}
+.dashboard #languageSettingsBody .backdrop-editor .collection-summary{display:flex;flex-direction:column;gap:8px;padding:12px}
+.dashboard #languageSettingsBody .backdrop-editor .collection-summary .backdrop-preview{aspect-ratio:16/9;max-height:190px}
+.dashboard #languageSettingsBody .backdrop-editor .collection-summary p{margin:0 0 auto;text-align:left}
+.dashboard #languageSettingsBody .backdrop-editor .collection-summary .collection-card-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:5px}
+.dashboard #languageSettingsBody .backdrop-editor .collection-card-actions button{width:auto;min-width:0;flex:0 1 auto;margin:0;padding:7px 12px;font-size:12px}
+.dashboard #languageSettingsBody .backdrop-editor .collection-card-actions button+button:not(.backdrop-delete){background:transparent;color:#50553b;border:1px solid #c8c9bb}
+.dashboard #languageSettingsBody .backdrop-editor .collection-card-actions button:disabled{opacity:.5}
+.dashboard #languageSettingsBody .backdrop-editor .backdrop-actions{max-width:none;margin:14px 0 0}
+.dashboard #languageSettingsBody .terms-editor{max-width:none;width:100%;box-sizing:border-box}
+.dashboard #languageSettingsBody .terms-editor .general-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:none;width:100%;gap:14px}
+.dashboard #languageSettingsBody .terms-editor .general-form>.general-section{margin:0;min-width:0}
+.dashboard #languageSettingsBody .terms-editor .terms-actions{grid-column:1/-1;justify-content:flex-end;display:flex;flex-wrap:wrap;gap:8px}
+.dashboard #languageSettingsBody .terms-editor .terms-actions button{width:auto;min-width:100px;flex:0 0 auto;margin:0;padding:8px 16px}
+.dashboard #languageSettingsBody .terms-editor .terms-actions button:not(:nth-child(2)){background:transparent;color:#50553b;border:1px solid #c8c9bb}
+.dashboard #languageSettingsBody .terms-editor .terms-preview-body,.dashboard #languageSettingsBody .terms-editor .general-section p{text-align:left;margin:8px 0}
+.dashboard #languageSettingsBody .terms-editor .terms-meta{text-align:right;margin:0 0 12px;font-size:12px}
+@media(max-width:1100px){.dashboard #languageSettingsBody .backdrop-editor .backdrop-cards:not(.collection-single){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.dashboard #languageSettingsBody .backdrop-editor .backdrop-cards:not(.collection-single),.dashboard #languageSettingsBody .terms-editor .general-form{grid-template-columns:minmax(0,1fr)}.dashboard #languageSettingsBody .terms-editor .terms-actions button{min-width:0;flex:1}.dashboard #languageSettingsBody .terms-editor .terms-meta{text-align:left}}
