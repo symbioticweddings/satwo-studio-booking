@@ -1266,3 +1266,10 @@ footer span {
     color: #fff;
     text-shadow: 0 1px 4px rgba(0,0,0,.5);
 }
+
+/* Step 27E: equal-height collection cards */
+.deco-card{display:flex;flex-direction:column;align-self:stretch;height:auto;}
+.deco-image{flex-shrink:0;}
+.deco-content{display:flex;flex-direction:column;flex:1;}
+.deco-content .price{margin-top:auto;}
+.deco-content .select-button{min-height:46px;flex-shrink:0;}
