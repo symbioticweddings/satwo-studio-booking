@@ -2,7 +2,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const db=createClient('https://llqzgseaxhrgpihphhcq.supabase.co','sb_publishable_gzfwRj5_LJn7PPUCCQsmLw_4z7tymZt',{auth:{persistSession:true,storageKey:"satwo-admin-session",autoRefreshToken:true,detectSessionInUrl:false}});
 const $=id=>document.getElementById(id);let factorId=null,busy=false;
 const navKey='satwo-admin-navigation-v1';
-function readNav(){try{const v=JSON.parse(sessionStorage.getItem(navKey)||'null');if(v&&Number.isInteger(v.page)&&v.page>=0&&v.page<=9)return {page:v.page,sub:v.page===8&&['general','appearance','backdrops','language','pricing','whatsapp'].includes(v.sub)?v.sub:'',backdrop:v.page===8&&v.sub==='backdrops'?v.backdrop:null};}catch{}return {page:0,sub:''};}
+function readNav(){try{const v=JSON.parse(sessionStorage.getItem(navKey)||'null');if(v&&Number.isInteger(v.page)&&v.page>=0&&v.page<=9)return {page:v.page,sub:v.page===8&&['general','appearance','backdrops','language','pricing','whatsapp','terms'].includes(v.sub)?v.sub:'',backdrop:v.page===8&&v.sub==='backdrops'?v.backdrop:null};}catch{}return {page:0,sub:''};}
 function saveNav(page,sub='',backdrop=null){try{sessionStorage.setItem(navKey,JSON.stringify({page,sub,backdrop}));}catch{}}
 function clearNav(){try{sessionStorage.removeItem(navKey);}catch{}}
 async function restoreNav(a,route){navigate(route.page);const loaders=[loadOverview,()=>loadBookings(0),loadSchedule,loadPayments,loadShooters,loadFrames,loadVouchers,loadReport,()=>loadLanguageSettings(a,route.sub,route.backdrop),loadPhotoDeliveries];await loaders[route.page]();if(route.page!==0){try{const {data,error}=await db.rpc('get_studio_dashboard');if(!error&&data&&!$('ready').hidden){const state=data.booking_enabled===true?tr('BUKA'):data.booking_enabled===false?tr('TUTUP'):'—';$('bookingStatus').textContent='Public booking: '+state;$('systemBooking').textContent='Booking: '+state;}}catch{}}}
@@ -437,9 +437,9 @@ async function loadLanguageSettings(a,restoreSub='',restoreBackdrop=null){
  language.style.display='none';
  if(restoreSub==='language')showLanguage(true);
  for(const [i,item] of items.entries()){
-  const active=i===7||([0,1,2,3,5].includes(i)&&a.role==='owner');
+  const active=i===7||([0,1,2,3,5,6].includes(i)&&a.role==='owner');
   const tile=sh_se(active?'button':'div','',grid,'settings-tile');
-  if(active){tile.type='button';tile.onclick=()=>{if(i===0){openGeneralSettings(body,grid,language,copy);return;}if(i===1){openAppearance(body,grid,language,copy);return;}if(i===2){openBackdrops(body,grid,language,copy);return;}if(i===3){openPricing(body,grid,language,copy);return;}if(i===5){run(()=>openWhatsAppTemplates(body,grid,language,copy));return;}showLanguage(true);};}
+  if(active){tile.type='button';tile.onclick=()=>{if(i===0){openGeneralSettings(body,grid,language,copy);return;}if(i===1){openAppearance(body,grid,language,copy);return;}if(i===2){openBackdrops(body,grid,language,copy);return;}if(i===3){openPricing(body,grid,language,copy);return;}if(i===5){run(()=>openWhatsAppTemplates(body,grid,language,copy));return;}if(i===6){openTerms(body,grid,language,copy);return;}showLanguage(true);};}
   const ico=sh_se('span','',tile,'settings-icon');ico.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+item[4]+'"/></svg>';
   const words=sh_se('span','',tile,'settings-copy');sh_se('strong',copy(item[0],item[1]),words);sh_se('span',copy(item[2],item[3]),words,'settings-desc');
   sh_se('span',active?'›':copy('Akan datang','Coming soon'),tile,'settings-state');
@@ -472,7 +472,7 @@ async function loadLanguageSettings(a,restoreSub='',restoreBackdrop=null){
    }catch(err){status.textContent=tr('Gagal menyimpan: ')+err.message;}finally{admin.disabled=booking.disabled=false;}
   });};
  }catch(err){status.textContent=tr('Gagal memuatkan tetapan: ')+err.message;}
- if(body.isConnected&&a.role==='owner'){const openers={general:openGeneralSettings,appearance:openAppearance,backdrops:openBackdrops,pricing:openPricing,whatsapp:openWhatsAppTemplates};if(Object.hasOwn(openers,restoreSub))await openers[restoreSub](body,grid,language,copy,restoreBackdrop);}
+ if(body.isConnected&&a.role==='owner'){const openers={general:openGeneralSettings,appearance:openAppearance,backdrops:openBackdrops,pricing:openPricing,whatsapp:openWhatsAppTemplates,terms:openTerms};if(Object.hasOwn(openers,restoreSub))await openers[restoreSub](body,grid,language,copy,restoreBackdrop);}
 }
 
 async function openGeneralSettings(body,grid,language,copy){
@@ -782,4 +782,27 @@ async function openWhatsAppTemplates(body,grid,language,copy){
  sh_se('h3',copy('Tetapan peringatan','Reminder Settings'),panel);const form=sh_se('form','',panel);const time=sh_se('input','',sh_se('label',copy('Waktu Malaysia (sehari sebelum sesi)','Malaysia time (one day before session)'),form));time.type='time';time.required=true;time.value=String(results[1].template.reminder_time||'10:00').slice(0,5);const feedback=sh_se('p','',form);feedback.setAttribute('role','status');const save=sh_se('button',copy('Simpan waktu','Save time'),form);save.type='submit';form.onsubmit=e=>{e.preventDefault();run(async()=>{save.disabled=true;try{const r=await frameRpc('admin_save_whatsapp_reminder_time',{p_reminder_time:time.value+':00'});if(!r?.success)throw Error('Save failed');feedback.textContent=copy('Waktu disimpan.','Time saved.');}catch(e){feedback.textContent=e.message;}finally{save.disabled=false;}});};
  sh_se('h3',copy('Sejarah notifikasi','Notification History'),panel);sh_se('p',copy('Tersedia selepas integrasi API.','Available after API integration.'),panel);
  }catch(e){status.textContent=e.message;}
+}
+
+async function openTerms(body,grid,language,copy){
+ if(body.querySelector('.terms-editor'))return;
+ saveNav(8,'terms');grid.hidden=true;language.hidden=true;
+ const panel=sh_se('section','',body,'general-settings terms-editor');
+ const back=sh_se('button',copy('‹ Kembali ke tetapan','‹ Back to settings'),panel,'general-back');back.type='button';
+ let data,working=false;const fields={};
+ const payload=()=>Object.fromEntries(['ms','en'].map(l=>[l,{title:fields[l].title.value,body:fields[l].body.value}]));
+ const dirty=()=>data&&fields.en&&['ms','en'].some(l=>['title','body'].some(k=>fields[l][k].value!==data.draft[l][k]));
+ back.onclick=()=>{if(working||dirty()&&!confirm(copy('Buang perubahan belum disimpan?','Discard unsaved changes?')))return;panel.remove();grid.hidden=false;language.hidden=false;saveNav(8);};
+ sh_se('h2',copy('Terma & syarat','Terms & Conditions'),panel);
+ const status=sh_se('p',copy('Memuatkan…','Loading…'),panel,'general-status');status.setAttribute('role','status');
+ try{data=await frameRpc('satwo_get_terms_settings');if(!panel.isConnected)return;if(!data?.draft||!data?.published)throw Error('Missing terms settings');
+ const meta=sh_se('p','',panel);const form=sh_se('form','',panel,'general-form');form.onsubmit=e=>e.preventDefault();
+ for(const l of ['ms','en']){const section=sh_se('section','',form,'general-section');sh_se('h3',l==='ms'?'Bahasa Melayu':'English',section);fields[l]={};for(const k of ['title','body']){const label=sh_se('label',k==='title'?copy('Tajuk','Title'):copy('Kandungan','Content'),section);const el=sh_se(k==='title'?'input':'textarea','',label);el.value=data.draft[l][k];el.required=true;el.maxLength=k==='title'?200:20000;if(k==='body')el.rows=12;fields[l][k]=el;}}
+ const actions=sh_se('div','',form,'terms-actions');const save=sh_se('button',copy('Simpan draf','Save Draft'),actions);const publish=sh_se('button',copy('Terbitkan','Publish'),actions);const preview=sh_se('button',copy('Pratonton','Preview'),actions);for(const b of [save,publish,preview])b.type='button';
+ const view=sh_se('section','',panel,'general-section');view.hidden=true;const history=sh_se('section','',panel,'general-section');
+ const render=()=>{meta.textContent=copy('Versi diterbitkan: ','Published version: ')+data.published.version+' · '+new Date(data.published.published_at).toLocaleString(copy('ms-MY','en-MY'),{timeZone:'Asia/Kuala_Lumpur'});history.replaceChildren();sh_se('h3',copy('Sejarah versi','Version history'),history);for(const h of data.history||[])sh_se('p','V'+h.version+' · '+new Date(h.published_at).toLocaleString(copy('ms-MY','en-MY'),{timeZone:'Asia/Kuala_Lumpur'}),history);};render();status.textContent='';
+ preview.onclick=()=>{view.hidden=!view.hidden;view.replaceChildren();if(!view.hidden){const p=payload();for(const l of ['ms','en']){sh_se('h3',p[l].title,view);sh_se('p',p[l].body,view,'terms-preview-body');}}};
+ async function persist(doPublish){if(working||!form.reportValidity())return;if(doPublish&&!confirm(copy('Terbitkan kandungan ini kepada pelanggan?','Publish this content to customers?')))return;const p=payload();working=true;for(const el of form.querySelectorAll('input,textarea,button'))el.disabled=true;try{const result=await frameRpc('satwo_save_terms',{p_content:p,p_publish:doPublish,p_expected_updated_at:data.draft_updated_at});if(!result?.draft||!result?.published)throw Error('Missing save result');data=result;render();view.hidden=true;status.textContent=doPublish?copy('Terma diterbitkan.','Terms published.'):copy('Draf disimpan.','Draft saved.');}catch(e){status.textContent=copy('Gagal: ','Failed: ')+e.message;}finally{working=false;for(const el of form.querySelectorAll('input,textarea,button'))el.disabled=false;}}
+ save.onclick=()=>persist(false);publish.onclick=()=>persist(true);
+ }catch(e){status.textContent=copy('Gagal memuatkan: ','Unable to load: ')+e.message;}
 }
