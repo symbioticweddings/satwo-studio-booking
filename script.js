@@ -821,7 +821,6 @@ if (error || !Array.isArray(available) || !available.length) {
     updateSummary();
     return;
 }
-}
 const grid = document.createElement("div"); grid.className = "slot-grid";
 for (const value of [...new Set(available.map(x => String(x.slot_time).slice(0,5)))].sort()) {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) continue;
