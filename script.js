@@ -77,6 +77,8 @@ const bookingCopy = {
   "Sedang menyemak slot...": "Checking available sessions...",
   "Gagal menyemak slot. Cuba semula.": "Unable to check sessions. Please try again.",
   "Tiada slot tersedia atau tempahan belum dibuka.": "No sessions available or bookings are not yet open.",
+  "Studio ditutup pada tarikh ini. Sila pilih tarikh lain.": "The studio is closed on this date. Please select another date.",
+"Tiada sesi tersedia pada tarikh ini. Sila pilih tarikh lain.": "No sessions are available on this date. Please select another date.",
   "Tarikh tidak sah": "Invalid date",
   " Klasik: maksimum 25 orang dengan 2 slot.": " Klasik: maximum 25 guests with 2 sessions.",
   " Minimal: maksimum 15 orang.": " Minimal: maximum 15 guests.",
@@ -783,8 +785,42 @@ const { data: available, error } = privateTestKey
 if (requestId !== slotRequestId) return;
 timeSlots.innerHTML = "";
 if (error || !Array.isArray(available) || !available.length) {
-    timeSlots.textContent = error ? tr("Gagal menyemak slot. Cuba semula.") : tr("Tiada slot tersedia atau tempahan belum dibuka.");
-    updateSummary(); return;
+
+    let message = "Tiada slot tersedia atau tempahan belum dibuka.";
+
+    if (error || !Array.isArray(available)) {
+        message = "Gagal menyemak slot. Cuba semula.";
+    } else {
+        try {
+            const { data: closure, error: closureError } =
+                await supabaseClient.rpc(
+                    "satwo_get_public_closure_status",
+                    {
+                        p_deco: deco.value.toLowerCase(),
+                        p_date: date.value
+                    }
+                );
+
+            if (requestId !== slotRequestId) return;
+
+            if (!closureError) {
+                if (closure === "day_off" || closure === "closed") {
+                    message = "Studio ditutup pada tarikh ini. Sila pilih tarikh lain.";
+                } else if (closure === "no_closure" && privateTestKey) {
+                    message = "Tiada sesi tersedia pada tarikh ini. Sila pilih tarikh lain.";
+                }
+            }
+        } catch (err) {
+            console.warn("Closure status unavailable", err);
+        }
+    }
+
+    if (requestId !== slotRequestId) return;
+
+    timeSlots.textContent = tr(message);
+    updateSummary();
+    return;
+}
 }
 const grid = document.createElement("div"); grid.className = "slot-grid";
 for (const value of [...new Set(available.map(x => String(x.slot_time).slice(0,5)))].sort()) {
