@@ -873,11 +873,17 @@ async function openBookingConfiguration(body,grid,language,copy){
   const start=field(period,'booking_start_date','Tarikh mula','Start date','date');
   const end=field(period,'booking_end_date','Tarikh tamat','End date','date');
 
-  function syncMode(){
-   const seasonal=mode.value==='seasonal';
-   start.disabled=end.disabled=!seasonal;
-   start.required=end.required=seasonal;
-  }
+ function syncMode(){
+
+    const seasonal=mode.value==='seasonal';
+
+    start.disabled=end.disabled=!seasonal;
+    start.required=end.required=seasonal;
+
+    start.closest('label').hidden=!seasonal;
+    end.closest('label').hidden=!seasonal;
+
+}
 
   mode.onchange=syncMode;
   syncMode();
