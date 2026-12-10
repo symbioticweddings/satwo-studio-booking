@@ -2,7 +2,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const db=createClient('https://llqzgseaxhrgpihphhcq.supabase.co','sb_publishable_gzfwRj5_LJn7PPUCCQsmLw_4z7tymZt',{auth:{persistSession:true,storageKey:"satwo-admin-session",autoRefreshToken:true,detectSessionInUrl:false}});
 const $=id=>document.getElementById(id);let factorId=null,busy=false;
 const navKey='satwo-admin-navigation-v1';
-function readNav(){try{const v=JSON.parse(sessionStorage.getItem(navKey)||'null');if(v&&Number.isInteger(v.page)&&v.page>=0&&v.page<=9)return {page:v.page,sub:v.page===8&&['general','appearance','backdrops','language','pricing','whatsapp','terms'].includes(v.sub)?v.sub:'',backdrop:v.page===8&&v.sub==='backdrops'?v.backdrop:null};}catch{}return {page:0,sub:''};}
+function readNav(){try{const v=JSON.parse(sessionStorage.getItem(navKey)||'null');if(v&&Number.isInteger(v.page)&&v.page>=0&&v.page<=9)return {page:v.page,sub:v.page===8&&['general','appearance','backdrops','language','pricing','whatsapp','terms','booking'].includes(v.sub)?v.sub:'',backdrop:v.page===8&&v.sub==='backdrops'?v.backdrop:null};}catch{}return {page:0,sub:''};}
 function saveNav(page,sub='',backdrop=null){try{sessionStorage.setItem(navKey,JSON.stringify({page,sub,backdrop}));}catch{}}
 function clearNav(){try{sessionStorage.removeItem(navKey);}catch{}}
 async function restoreNav(a,route){navigate(route.page);const loaders=[loadOverview,()=>loadBookings(0),loadSchedule,loadPayments,loadShooters,loadFrames,loadVouchers,loadReport,()=>loadLanguageSettings(a,route.sub,route.backdrop),loadPhotoDeliveries];await loaders[route.page]();if(route.page!==0){try{const {data,error}=await db.rpc('get_studio_dashboard');if(!error&&data&&!$('ready').hidden){const state=data.booking_enabled===true?tr('BUKA'):data.booking_enabled===false?tr('TUTUP'):'—';$('bookingStatus').textContent='Public booking: '+state;$('systemBooking').textContent='Booking: '+state;}}catch{}}}
@@ -437,9 +437,10 @@ async function loadLanguageSettings(a,restoreSub='',restoreBackdrop=null){
  language.style.display='none';
  if(restoreSub==='language')showLanguage(true);
  for(const [i,item] of items.entries()){
-  const active=i===7||([0,1,2,3,5,6].includes(i)&&a.role==='owner');
+  const active=i===7||([0,1,2,3,4,5,6].includes(i)&&a.role==='owner');
   const tile=sh_se(active?'button':'div','',grid,'settings-tile');
-  if(active){tile.type='button';tile.onclick=()=>{if(i===0){openGeneralSettings(body,grid,language,copy);return;}if(i===1){openAppearance(body,grid,language,copy);return;}if(i===2){openBackdrops(body,grid,language,copy);return;}if(i===3){openPricing(body,grid,language,copy);return;}if(i===5){run(()=>openWhatsAppTemplates(body,grid,language,copy));return;}if(i===6){openTerms(body,grid,language,copy);return;}showLanguage(true);};}
+  if(active){tile.type='button';tile.onclick=()=>{if(i===0){openGeneralSettings(body,grid,language,copy);return;}if(i===1){openAppearance(body,grid,language,copy);return;}if(i===2){openBackdrops(body,grid,language,copy);return;}if(i===3){openPricing(body,grid,language,copy);return;}
+if(i===4){run(()=>openBookingConfiguration(body,grid,language,copy));return;}if(i===5){run(()=>openWhatsAppTemplates(body,grid,language,copy));return;}if(i===6){openTerms(body,grid,language,copy);return;}showLanguage(true);};}
   const ico=sh_se('span','',tile,'settings-icon');ico.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+item[4]+'"/></svg>';
   const words=sh_se('span','',tile,'settings-copy');sh_se('strong',copy(item[0],item[1]),words);sh_se('span',copy(item[2],item[3]),words,'settings-desc');
   sh_se('span',active?'›':copy('Akan datang','Coming soon'),tile,'settings-state');
@@ -472,7 +473,7 @@ async function loadLanguageSettings(a,restoreSub='',restoreBackdrop=null){
    }catch(err){status.textContent=tr('Gagal menyimpan: ')+err.message;}finally{admin.disabled=booking.disabled=false;}
   });};
  }catch(err){status.textContent=tr('Gagal memuatkan tetapan: ')+err.message;}
- if(body.isConnected&&a.role==='owner'){const openers={general:openGeneralSettings,appearance:openAppearance,backdrops:openBackdrops,pricing:openPricing,whatsapp:openWhatsAppTemplates,terms:openTerms};if(Object.hasOwn(openers,restoreSub))await openers[restoreSub](body,grid,language,copy,restoreBackdrop);}
+ if(body.isConnected&&a.role==='owner'){const openers={general:openGeneralSettings,appearance:openAppearance,backdrops:openBackdrops,pricing:openPricing,whatsapp:openWhatsAppTemplates,terms:openTerms,booking:openBookingConfiguration};if(Object.hasOwn(openers,restoreSub))await openers[restoreSub](body,grid,language,copy,restoreBackdrop);}
 }
 
 async function openGeneralSettings(body,grid,language,copy){
@@ -807,4 +808,143 @@ async function openTerms(body,grid,language,copy){
  async function persist(doPublish){if(working||!form.reportValidity())return;if(doPublish&&!confirm(copy('Terbitkan kandungan ini kepada pelanggan?','Publish this content to customers?')))return;const p=payload();working=true;for(const el of form.querySelectorAll('input,textarea,button'))el.disabled=true;try{const result=await frameRpc('satwo_save_terms',{p_content:p,p_publish:doPublish,p_expected_updated_at:data.draft_updated_at});if(!result?.draft||!result?.published)throw Error('Missing save result');data=result;render();view.hidden=true;status.textContent=doPublish?copy('Terma diterbitkan.','Terms published.'):copy('Draf disimpan.','Draft saved.');}catch(e){status.textContent=copy('Gagal: ','Failed: ')+e.message;}finally{working=false;for(const el of form.querySelectorAll('input,textarea,button'))el.disabled=false;}}
  save.onclick=()=>persist(false);publish.onclick=()=>persist(true);
  }catch(e){status.textContent=copy('Gagal memuatkan: ','Unable to load: ')+e.message;}
+}
+
+async function openBookingConfiguration(body,grid,language,copy){
+ saveNav(8,'booking');
+ if(body.querySelector('.booking-config'))return;
+ grid.hidden=true;
+ language.hidden=true;
+
+ const panel=sh_se('section','',body,'general-settings booking-config');
+ const back=sh_se('button',copy('‹ Kembali ke tetapan','‹ Back to settings'),panel,'general-back');
+ back.type='button';
+ back.onclick=()=>{
+  panel.remove();
+  grid.hidden=false;
+  language.hidden=false;
+  saveNav(8);
+ };
+
+ sh_se('h2',copy('Konfigurasi Tempahan','Booking Configuration'),panel);
+ sh_se('p',copy('Urus waktu operasi dan tempoh tempahan studio.','Manage studio operating hours and booking periods.'),panel);
+
+ const status=sh_se('p',copy('Memuatkan…','Loading…'),panel,'general-status');
+ status.setAttribute('role','status');
+
+ try{
+  const data=await frameRpc('satwo_get_booking_configuration');
+  if(!panel.isConnected)return;
+  if(!data)throw Error('Invalid configuration');
+
+  status.textContent=copy('Tempahan awam: ','Public booking: ')+(data.booking_enabled?copy('BUKA','OPEN'):copy('TUTUP','CLOSED'));
+
+  const form=sh_se('form','',panel,'general-form');
+  const fields={};
+
+  function section(ms,en){
+   const box=sh_se('details','',form,'general-section');
+   box.open=true;
+   sh_se('summary',copy(ms,en),box);
+   return sh_se('div','',box,'general-fields');
+  }
+
+  function field(parent,key,ms,en,type){
+   const value=data[key]??'';
+   const input=sh_sf(parent,copy(ms,en),type==='time'?String(value).slice(0,5):value,type);
+   fields[key]=input;
+   return input;
+  }
+
+  const period=section('Tempoh Tempahan','Booking Period');
+  const mode=sh_se('select','',sh_se('label',copy('Mod operasi','Operation mode'),period));
+
+  for(const [v,ms,en] of [
+   ['seasonal','Mengikut musim','Seasonal Booking'],
+   ['all_year','Sepanjang tahun','All Year Booking']
+  ]){
+   const option=sh_se('option',copy(ms,en),mode);
+   option.value=v;
+  }
+
+  mode.value=data.booking_mode;
+  fields.booking_mode=mode;
+
+  const start=field(period,'booking_start_date','Tarikh mula','Start date','date');
+  const end=field(period,'booking_end_date','Tarikh tamat','End date','date');
+
+  function syncMode(){
+   const seasonal=mode.value==='seasonal';
+   start.disabled=end.disabled=!seasonal;
+   start.required=end.required=seasonal;
+  }
+
+  mode.onchange=syncMode;
+  syncMode();
+
+  const hours=section('Waktu Operasi','Operating Hours');
+  field(hours,'opening_time','Waktu buka','Opening time','time').required=true;
+  field(hours,'closing_time','Waktu tutup','Closing time','time').required=true;
+  field(hours,'break_start','Rehat mula','Break start','time');
+  field(hours,'break_end','Rehat tamat','Break end','time');
+
+  const duration=section('Sesi & Buffer','Session & Buffer');
+  const session=field(duration,'session_minutes','Tempoh sesi (minit)','Session duration (minutes)','number');
+  const buffer=field(duration,'buffer_minutes','Buffer (minit)','Buffer duration (minutes)','number');
+
+  session.min=5;
+  session.max=480;
+  buffer.min=0;
+  buffer.max=120;
+  session.step=buffer.step=1;
+  session.required=buffer.required=true;
+
+  const interval=sh_se('p','',duration);
+  function updateInterval(){
+   interval.textContent=copy('Jumlah interval slot: ','Total slot interval: ')+(Number(session.value)+Number(buffer.value))+copy(' minit',' minutes');
+  }
+
+  session.oninput=buffer.oninput=updateInterval;
+  updateInterval();
+
+  const raya=section('Konfigurasi Raya','Raya Configuration');
+  field(raya,'raya_first_date','Tarikh Raya pertama','First day of Raya','date').required=true;
+
+  const save=sh_se('button',copy('Simpan konfigurasi','Save Configuration'),form);
+  save.type='submit';
+
+  form.onsubmit=e=>{
+   e.preventDefault();
+   if(!form.reportValidity())return;
+
+   run(async()=>{
+    const config={};
+
+    for(const [key,input] of Object.entries(fields)){
+     config[key]=input.value||null;
+    }
+
+    config.session_minutes=Number(session.value);
+    config.buffer_minutes=Number(buffer.value);
+
+    if(config.booking_mode==='all_year'){
+     config.booking_start_date=null;
+     config.booking_end_date=null;
+    }
+
+    try{
+     await frameRpc('satwo_save_booking_configuration',{p_config:config});
+     if(!panel.isConnected)return;
+     panel.remove();
+     await openBookingConfiguration(body,grid,language,copy);
+     alert(copy('Konfigurasi berjaya disimpan.','Configuration saved successfully.'));
+    }catch(err){
+     status.textContent=err.message;
+    }
+   });
+  };
+
+ }catch(err){
+  status.textContent=err.message;
+ }
 }
