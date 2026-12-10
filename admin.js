@@ -1200,9 +1200,9 @@ async function initDayOffs(){
             r=>!r.is_archived
         )){
             const option=sh_se(
-                'option',row.name,dayOffBackdrop
-            );
-            option.value=row.id;
+    'option',decoLabel(row.id),dayOffBackdrop
+);
+option.value=row.id;
         }
 
         await loadDayOffs();
