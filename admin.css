@@ -469,3 +469,31 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
     }
 
 }
+
+/* Scheduled Day Off Cards */
+.day-off-section article.general-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 16px;
+}
+
+.day-off-section article.general-section strong {
+    font-size: 20px;
+    line-height: 1.4;
+}
+
+.day-off-section article.general-section p {
+    margin: 0;
+    font-size: 13px;
+}
+
+.day-off-section article.general-section button {
+    width: 100% !important;
+    margin-top: auto;
+    align-self: stretch;
+    min-height: 36px;
+    box-sizing: border-box;
+}
