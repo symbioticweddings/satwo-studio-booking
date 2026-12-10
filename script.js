@@ -579,8 +579,87 @@ const basePrice = document.getElementById("base-price");
 const extraPrice = document.getElementById("extra-price");
 const totalPrice = document.getElementById("total-price");
 
-date.min = settings.startDate;
-date.max = settings.endDate;
+date.disabled = true;
+date.value = "";
+
+async function loadPublicBookingConfiguration() {
+    try {
+        const { data, error } = await supabaseClient.rpc(
+            "satwo_get_public_booking_configuration"
+        );
+
+        if (error || !data) {
+            throw new Error("Booking configuration unavailable");
+        }
+
+        const today = new Intl.DateTimeFormat("en-CA", {
+            timeZone: "Asia/Kuala_Lumpur",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit"
+        }).format(new Date());
+
+        const toMinutes = value => {
+            if (!value) return null;
+            const [h, m] = value.split(":").map(Number);
+            return h * 60 + m;
+        };
+
+        if (data.booking_mode === "seasonal") {
+            if (!data.booking_start_date || !data.booking_end_date) {
+                throw new Error("Invalid booking period");
+            }
+
+            settings.startDate =
+                data.booking_start_date > today
+                    ? data.booking_start_date
+                    : today;
+
+            settings.endDate = data.booking_end_date;
+        } else if (data.booking_mode === "all_year") {
+            settings.startDate = today;
+            settings.endDate = "";
+        } else {
+            throw new Error("Invalid booking mode");
+        }
+
+        settings.rayaDates = [
+            data.raya_first_date,
+            data.raya_second_date
+        ].filter(Boolean);
+
+        settings.sessionDuration = Number(data.session_minutes);
+        settings.slotInterval =
+            Number(data.session_minutes) +
+            Number(data.buffer_minutes);
+
+        settings.openingTime = toMinutes(data.opening_time);
+        settings.closingTime = toMinutes(data.closing_time);
+        settings.breakStart = toMinutes(data.break_start);
+        settings.breakEnd = toMinutes(data.break_end);
+
+        date.min = settings.startDate;
+
+        if (settings.endDate) {
+            date.max = settings.endDate;
+        } else {
+            date.removeAttribute("max");
+        }
+
+        date.disabled = Boolean(
+            settings.endDate &&
+            settings.endDate < settings.startDate
+        );
+
+        updateSummary();
+
+    } catch (error) {
+        date.disabled = true;
+        console.error("Booking configuration error:", error);
+    }
+}
+
+void loadPublicBookingConfiguration();
 function generateExtraTimeSlots() {
   extraTimeSlots.innerHTML = "";
   extraSlotTime = "";
