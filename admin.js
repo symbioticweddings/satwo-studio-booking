@@ -274,7 +274,7 @@ async function refreshData(){
   try{
    const a=await access();if(a.mfa_verified!==true){await reset();throw Error('Sila log masuk semula.');}
    const settingsBody=$('languageSettingsBody');
-   const sub=current!==8||!settingsBody?'':settingsBody.querySelector('.appearance-editor')?'appearance':settingsBody.querySelector('.backdrop-editor')?'backdrops':settingsBody.querySelector('.general-settings')?'general':settingsBody.querySelector('.settings-language[open]:not([hidden])')?'language':'';
+   const sub=current!==8||!settingsBody?'':settingsBody.querySelector('.appearance-editor')?'appearance':settingsBody.querySelector('.backdrop-editor')?'backdrops':settingsBody.querySelector('.booking-config')?'booking':settingsBody.querySelector('.general-settings')?'general':settingsBody.querySelector('.settings-language[open]:not([hidden])')?'language':'';
    const loaders=[loadOverview,()=>loadBookings(page,true),loadSchedule,loadPayments,loadShooters,loadFrames,loadVouchers,loadReport,()=>loadLanguageSettings(a,sub,backdropRoute),loadPhotoDeliveries];
    await loaders[current]();
    refreshStatus.textContent=(adminLanguage==='en'?'Last refresh attempt: ':'Percubaan kemas kini terakhir: ')+adminDateTime(new Date(),true);
