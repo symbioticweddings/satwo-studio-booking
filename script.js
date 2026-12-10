@@ -136,6 +136,13 @@ async function loadBookingLanguage() {
     const info=['20 MINUTES','Photography session duration','1–8 PEOPLE','Included in the base price','— SETTINGS','Exclusive Raya concepts'];
     document.querySelectorAll('.session-info strong, .session-info span').forEach((el,i)=>{if(info[i])el.textContent=info[i];});
 }
+function clearCachedPublishedColours() {
+    const root = document.documentElement;
+    for (const key of ["--olive", "--sand", "--background", "--surface", "--dark", "--border", "--muted", "--theme-button", "--theme-button-text", "--theme-primary-text"]) root.style.removeProperty(key);
+    root.classList.remove('published-colours');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content','#f5f1e9');
+    try { localStorage.removeItem('satwo:published-colours:v1'); } catch {}
+}
 async function loadPublishedColours() {
     try {
         const { data, error } = await supabaseClient.rpc('satwo_get_published_appearance');
@@ -144,11 +151,11 @@ async function loadPublishedColours() {
         applyPublishedHeroImage(data?.hero_image);
         applyPublishedTypography(data?.typography);
         const colors = data?.colors;
-        if (!colors || typeof colors !== 'object' || Array.isArray(colors)) return;
+        if (!colors || typeof colors !== 'object' || Array.isArray(colors)) { clearCachedPublishedColours(); return; }
         const defaults = {primary:'#64664e', accent:'#e6dccc', background:'#f5f1e9', card:'#fffdf8', text:'#292b25', button:'#64664e'};
         const valid = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
         const c = Object.fromEntries(Object.entries(defaults).map(([k,v]) => [k, valid(colors[k]) ? colors[k] : v]));
-        if (!Object.keys(defaults).some(k => valid(colors[k]))) return;
+        if (!Object.keys(defaults).some(k => valid(colors[k]))) { clearCachedPublishedColours(); return; }
         const contrast = hex => {
             const rgb = hex.slice(1).match(/../g).map(x => parseInt(x,16)/255).map(x => x <= .04045 ? x/12.92 : ((x+.055)/1.055)**2.4);
             return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2] > .179 ? '#000000' : '#ffffff';
@@ -157,6 +164,7 @@ async function loadPublishedColours() {
         const vars = {'--olive':c.primary,'--sand':c.accent,'--background':c.background,'--surface':c.card,'--dark':c.text,'--border':c.accent,'--muted':c.text,'--theme-button':c.button,'--theme-button-text':contrast(c.button),'--theme-primary-text':contrast(c.primary)};
         for (const [key,value] of Object.entries(vars)) root.style.setProperty(key,value);
         root.classList.add('published-colours');
+        try { localStorage.setItem('satwo:published-colours:v1', JSON.stringify(vars)); } catch {}
         document.querySelector('meta[name="theme-color"]')?.setAttribute('content',c.background);
     } catch (error) {
         console.warn('Published colours unavailable; using default theme.', error);

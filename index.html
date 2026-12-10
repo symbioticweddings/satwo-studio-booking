@@ -6,6 +6,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#f5f1e9">
     <title>SA'TWO STUDIO | Koleksi Raya 2027</title>
+    <script>
+    // Apply last published colours before the first paint.
+    (() => {
+        try {
+            const vars = JSON.parse(localStorage.getItem('satwo:published-colours:v1'));
+            const keys = ["--olive", "--sand", "--background", "--surface", "--dark", "--border", "--muted", "--theme-button", "--theme-button-text", "--theme-primary-text"];
+            if (!vars || !keys.every(key => typeof vars[key] === 'string' && /^#[0-9a-f]{6}$/i.test(vars[key]))) return;
+            const root = document.documentElement;
+            for (const key of keys) root.style.setProperty(key, vars[key]);
+            root.classList.add('published-colours');
+            document.querySelector('meta[name="theme-color"]')?.setAttribute('content', vars['--background']);
+        } catch {}
+    })();
+    </script>
     <link rel="stylesheet" href="style.css?v=31c4">
     <style>
     @media (max-width: 600px) {
@@ -481,7 +495,7 @@ class="primary-button" disabled>
     <span>© 2027 sa'two studio. Hak cipta terpelihara.</span>
 </footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="script.js?v=31c4" defer></script>
+<script src="script.js?v=31f1" defer></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
 
 <dialog id="backdrop-lightbox" aria-labelledby="gallery-title">
