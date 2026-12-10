@@ -912,7 +912,309 @@ async function openBookingConfiguration(body,grid,language,copy){
 
   const save=sh_se('button',copy('Simpan konfigurasi','Save Configuration'),form);
   save.type='submit';
+const dayOffSection=sh_se('section','',panel,'general-section day-off-section');
 
+sh_se('h3',copy('Pengurusan Hari Cuti','Day Off Management'),dayOffSection);
+
+sh_se('p',copy(
+    'Urus hari cuti studio tanpa mengubah jadual operasi asal.',
+    'Manage studio days off without changing the original operating schedule.'
+),dayOffSection);
+
+const dayOffBody=sh_se('div','',dayOffSection,'general-fields');
+  const closureType=sh_se('select','',
+    sh_se('label',copy('Jenis cuti','Closure Type'),dayOffBody));
+
+for(const [value,ms,en] of [
+    ['specific_date','Tarikh tertentu','Specific Date'],
+    ['date_range','Julat tarikh','Date Range'],
+    ['weekly','Cuti mingguan','Weekly Day Off']
+]){
+    const option=sh_se('option',copy(ms,en),closureType);
+    option.value=value;
+}
+
+const dayOffBackdrop=sh_se('select','',
+    sh_se('label',copy('Dekorasi','Backdrop'),dayOffBody));
+
+const allBackdrops=sh_se('option',
+    copy('Semua dekorasi','All Backdrops'),dayOffBackdrop);
+
+allBackdrops.value='';
+
+const dayOffStart=sh_sf(dayOffBody,
+    copy('Tarikh mula','Start Date'),'','date');
+
+const dayOffEnd=sh_sf(dayOffBody,
+    copy('Tarikh tamat','End Date'),'','date');
+
+const dayOffWeekday=sh_se('select','',
+    sh_se('label',copy('Hari','Weekday'),dayOffBody));
+
+for(const [value,ms,en] of [
+    [1,'Isnin','Monday'],
+    [2,'Selasa','Tuesday'],
+    [3,'Rabu','Wednesday'],
+    [4,'Khamis','Thursday'],
+    [5,'Jumaat','Friday'],
+    [6,'Sabtu','Saturday'],
+    [7,'Ahad','Sunday']
+]){
+    const option=sh_se('option',copy(ms,en),dayOffWeekday);
+    option.value=value;
+}
+
+const dayOffReason=sh_sf(dayOffBody,
+    copy('Sebab (pilihan)','Reason (Optional)'),'','text');
+
+dayOffReason.maxLength=500;
+
+function syncDayOffType(){
+    const weekly=closureType.value==='weekly';
+    const range=closureType.value==='date_range';
+
+    dayOffStart.closest('label').hidden=weekly;
+    dayOffEnd.closest('label').hidden=!range;
+    dayOffWeekday.closest('label').hidden=!weekly;
+
+    dayOffStart.disabled=weekly;
+    dayOffEnd.disabled=!range;
+    dayOffWeekday.disabled=!weekly;
+}
+
+closureType.onchange=syncDayOffType;
+syncDayOffType();
+  const dayOffAdd=sh_se('button',
+    copy('+ Tambah Hari Cuti','+ Add Day Off'),
+    dayOffSection);
+
+dayOffAdd.type='button';
+dayOffAdd.disabled=true;
+
+const dayOffStatus=sh_se('p','',dayOffSection,'general-status');
+dayOffStatus.setAttribute('role','status');
+
+sh_se('h3',copy('Senarai Hari Cuti','Scheduled Day Offs'),dayOffSection);
+
+const dayOffList=sh_se('div','',dayOffSection,'day-off-list');
+
+let dayOffRegistry=[];
+let dayOffBusy=false;
+let dayOffReady=false;
+
+const weekdayNames=[
+    copy('Isnin','Monday'),
+    copy('Selasa','Tuesday'),
+    copy('Rabu','Wednesday'),
+    copy('Khamis','Thursday'),
+    copy('Jumaat','Friday'),
+    copy('Sabtu','Saturday'),
+    copy('Ahad','Sunday')
+];
+
+async function loadDayOffs(){
+
+    const rows=await frameRpc('satwo_get_day_offs');
+
+    if(!Array.isArray(rows)){
+        throw Error('Invalid day off response.');
+    }
+
+    if(!panel.isConnected)return;
+
+    dayOffList.replaceChildren();
+
+    if(!rows.length){
+        sh_se('p',copy(
+            'Tiada hari cuti ditetapkan.',
+            'No scheduled day offs.'
+        ),dayOffList);
+        return;
+    }
+
+    for(const row of rows){
+
+        const card=sh_se('article','',
+            dayOffList,'general-section');
+
+        const backdropName=row.backdrop_id
+            ? dayOffRegistry.find(
+                r=>r.id===row.backdrop_id
+              )?.name||row.backdrop_id
+            : copy('Semua dekorasi','All Backdrops');
+
+        const dateLabel=row.closure_type==='weekly'
+            ? copy('Setiap ','Every ')+weekdayNames[row.weekday-1]
+            : row.closure_type==='date_range'
+                ? row.start_date+' — '+row.end_date
+                : row.start_date;
+
+        sh_se('strong',dateLabel,card);
+        sh_se('p',backdropName,card);
+
+        if(row.reason){
+            sh_se('p',row.reason,card);
+        }
+
+        const remove=sh_se('button',
+            copy('Buang hari cuti','Remove Day Off'),card);
+
+        remove.type='button';
+
+        remove.onclick=()=>{
+
+            if(dayOffBusy||!dayOffReady)return;
+
+            if(!confirm(copy(
+                'Buang sekatan hari cuti ini?',
+                'Remove this day off restriction?'
+            )))return;
+
+            void dayOffAction(async()=>{
+                await frameRpc('satwo_remove_day_off',{
+                    p_id:row.id
+                });
+            });
+        };
+    }
+}
+
+async function dayOffAction(action){
+
+    if(dayOffBusy||!dayOffReady)return;
+
+    dayOffBusy=true;
+    dayOffAdd.disabled=true;
+
+    dayOffStatus.textContent=copy(
+        'Memproses…','Processing…'
+    );
+
+    let saved=false;
+
+    try{
+
+        await action();
+        saved=true;
+
+        await loadDayOffs();
+
+        dayOffStatus.textContent=copy(
+            'Berjaya dikemas kini.',
+            'Updated successfully.'
+        );
+
+    }catch(err){
+
+        dayOffStatus.textContent=saved
+            ? copy(
+                'Disimpan. Sila reload untuk semakan: ',
+                'Saved. Reload to verify: '
+              )+err.message
+            : err.message;
+
+        if(saved)dayOffReady=false;
+
+    }finally{
+
+        dayOffBusy=false;
+        dayOffAdd.disabled=!dayOffReady;
+
+    }
+}
+
+dayOffAdd.onclick=()=>{
+
+    if(dayOffBusy||!dayOffReady)return;
+
+    const type=closureType.value;
+    const weekly=type==='weekly';
+    const range=type==='date_range';
+
+    if(!weekly&&!dayOffStart.value){
+        dayOffStatus.textContent=copy(
+            'Sila pilih tarikh.',
+            'Please select a date.'
+        );
+        return;
+    }
+
+    if(range&&(
+        !dayOffEnd.value||
+        dayOffEnd.value<dayOffStart.value
+    )){
+        dayOffStatus.textContent=copy(
+            'Julat tarikh tidak sah.',
+            'Invalid date range.'
+        );
+        return;
+    }
+
+    const payload={
+        p_closure_type:type,
+        p_backdrop_id:dayOffBackdrop.value||null,
+        p_start_date:weekly?null:dayOffStart.value,
+        p_end_date:weekly?null:
+            range?dayOffEnd.value:dayOffStart.value,
+        p_weekday:weekly?Number(dayOffWeekday.value):null,
+        p_reason:dayOffReason.value.trim()||null
+    };
+
+    if(!confirm(copy(
+        'Sahkan penambahan hari cuti?',
+        'Confirm adding this day off?'
+    )))return;
+
+    void dayOffAction(async()=>{
+        await frameRpc('satwo_add_day_off',payload);
+    });
+};
+
+async function initDayOffs(){
+
+    dayOffStatus.textContent=copy(
+        'Memuatkan…','Loading…'
+    );
+
+    try{
+
+        const registry=await frameRpc(
+            'satwo_get_backdrop_registry'
+        );
+
+        if(!Array.isArray(registry)){
+            throw Error('Invalid backdrop registry.');
+        }
+
+        if(!panel.isConnected)return;
+
+        dayOffRegistry=registry;
+
+        for(const row of registry.filter(
+            r=>!r.is_archived
+        )){
+            const option=sh_se(
+                'option',row.name,dayOffBackdrop
+            );
+            option.value=row.id;
+        }
+
+        await loadDayOffs();
+
+        dayOffReady=true;
+        dayOffAdd.disabled=false;
+        dayOffStatus.textContent='';
+
+    }catch(err){
+
+        dayOffReady=false;
+        dayOffAdd.disabled=true;
+        dayOffStatus.textContent=err.message;
+
+    }
+}
+
+void initDayOffs();
   form.onsubmit=e=>{
    e.preventDefault();
    if(!form.reportValidity())return;
