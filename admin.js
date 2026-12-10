@@ -1043,11 +1043,9 @@ async function loadDayOffs(){
         const card=sh_se('article','',
             dayOffList,'general-section');
 
-        const backdropName=row.backdrop_id
-            ? dayOffRegistry.find(
-                r=>r.id===row.backdrop_id
-              )?.name||row.backdrop_id
-            : copy('Semua dekorasi','All Backdrops');
+       const backdropName=row.backdrop_id
+    ? decoLabel(row.backdrop_id)
+    : copy('Semua dekorasi','All Backdrops');
 
         const dateLabel=row.closure_type==='weekly'
             ? copy('Setiap ','Every ')+weekdayNames[row.weekday-1]
