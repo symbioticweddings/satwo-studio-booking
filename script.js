@@ -351,6 +351,15 @@ function openBackdropGallery(name,paths,trigger) {
     dialog.showModal();document.body.style.overflow='hidden';close.focus();void render();
 }
 const selectableBackdrops = new Map();
+function validBackdropTiming(config) {
+    return Number.isInteger(config?.session_minutes) && config.session_minutes >= 5 && config.session_minutes <= 480 &&
+        Number.isInteger(config?.buffer_minutes) && config.buffer_minutes >= 0 && config.buffer_minutes <= 120 &&
+        config.slot_interval === config.session_minutes + config.buffer_minutes;
+}
+function selectedTiming() {
+    const config = selectableBackdrops.get(deco.value)?.config;
+    return validBackdropTiming(config) ? config : null;
+}
 let publicBookingNotes = {};
 async function loadPublishedCollections() {
     const grid = document.getElementById('published-collections');
@@ -406,7 +415,7 @@ async function loadPublishedCollections() {
             // The server still validates the private key and booking availability.
             const fallbackMax = {klasik:25,minimal:15,'modern-century-3f559f43':15};
             const max = Number(config?.max_pax ?? fallbackMax[id]);
-            const validConfig = config?.id === id && Number.isSafeInteger(max) && max > 0 && max <= 1000;
+            const validConfig = config?.id === id && Number.isSafeInteger(max) && max > 0 && max <= 1000 && validBackdropTiming(config);
             if (validConfig && (privateTestKey || Object.hasOwn(legacy,id))) {
                 selectableBackdrops.set(id,{name,max,config});
                 deco.add(new Option(name,id));
@@ -503,14 +512,14 @@ const editFirstSlotBtn =
     document.getElementById("edit-first-slot");
 
 function collapseFirstSlot() {
-    if (!time.value) return;
+    if (!time.value || !selectedTiming()) return;
 
     const [hours, minutes] = time.value.split(":").map(Number);
     const start = hours * 60 + minutes;
 
     firstSlotSelectedTime.textContent =
         formatTime(start) + " – " +
-        formatTime(start + settings.sessionDuration);
+        formatTime(start + selectedTiming().session_minutes);
 
     timeSlots.hidden = true;
     firstSlotCompact.hidden = false;
@@ -680,7 +689,9 @@ function generateExtraTimeSlots() {
     const slotTime = slot.dataset.time;
 
     // Jangan benarkan masa yang sama dengan Slot 1
-    if (slotTime === selectedTime || slot.disabled) return;
+    const minutes = value => { const [h,m] = value.split(':').map(Number); return h*60+m; };
+    const timing = selectedTiming();
+    if (!timing || slot.disabled || Math.abs(minutes(slotTime)-minutes(selectedTime)) < timing.slot_interval) return;
 
     const button = document.createElement("button");
 
@@ -770,7 +781,7 @@ async function generateSlots() {
     expandFirstSlot();
     updateSummary();
 
-    if (!deco.value || !date.value ||
+    if (!selectedTiming() || !deco.value || !date.value ||
         !date.checkValidity()) {
 
         timeSlots.innerHTML = `
@@ -850,7 +861,9 @@ timeSlots.appendChild(grid);
     note.className = "booking-note";
 
     note.textContent =
-        tr("Setiap sesi fotografi berdurasi 20 minit.");
+        bookingLanguage === "en"
+            ? `Each photography session lasts ${selectedTiming().session_minutes} minutes.`
+            : `Setiap sesi fotografi berdurasi ${selectedTiming().session_minutes} minit.`;
 
     timeSlots.appendChild(note);
 }
@@ -912,7 +925,7 @@ function updateSummary() {
             ? formatDate(date.value)
             : tr("Tarikh tidak sah");
 
-    if (time.value) {
+    if (time.value && selectedTiming()) {
 
         const [hours, minutes] =
             time.value.split(":").map(Number);
@@ -921,7 +934,7 @@ function updateSummary() {
 
         summaryTime.textContent =
             formatTime(start) + " – " +
-            formatTime(start + settings.sessionDuration);
+            formatTime(start + selectedTiming().session_minutes);
 
     } else {
 
@@ -943,13 +956,13 @@ function updateSummary() {
 if (extraTimeSummary) {
     const extraRow = extraTimeSummary.closest(".summary-row");
 
-    if (hasExtraSlot && extraSlotTime) {
+    if (hasExtraSlot && extraSlotTime && selectedTiming()) {
         const [h, m] = extraSlotTime.split(":").map(Number);
         const extraStart = h * 60 + m;
 
         extraTimeSummary.textContent =
             formatTime(extraStart) + " – " +
-            formatTime(extraStart + settings.sessionDuration);
+            formatTime(extraStart + selectedTiming().session_minutes);
 
         extraRow.style.display = "";
     } else {
