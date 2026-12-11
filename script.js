@@ -351,6 +351,7 @@ function openBackdropGallery(name,paths,trigger) {
     dialog.showModal();document.body.style.overflow='hidden';close.focus();void render();
 }
 const selectableBackdrops = new Map();
+let publicBookingNotes = {};
 async function loadPublishedCollections() {
     const grid = document.getElementById('published-collections');
     const en = bookingLanguage === 'en';
@@ -366,9 +367,14 @@ async function loadPublishedCollections() {
             if (error || !data || typeof data !== 'object' || Array.isArray(data)) throw error || new Error('Invalid public pricing');
             return data;
         }).catch(error => { console.warn('Public pricing unavailable',error); return {}; });
-        const [{data,error}, publicConfig] = await Promise.all([
-            supabaseClient.rpc('satwo_get_published_backdrops'), configRequest
+        const notesRequest = Promise.resolve(supabaseClient.rpc('satwo_get_booking_notes')).then(({data,error}) => {
+            if (error || !data || typeof data !== 'object' || Array.isArray(data)) throw error || new Error('Invalid booking notes');
+            return data;
+        }).catch(error => { console.warn('Booking notes unavailable',error); return {}; });
+        const [{data,error}, publicConfig, notes] = await Promise.all([
+            supabaseClient.rpc('satwo_get_published_backdrops'), configRequest, notesRequest
         ]);
+        publicBookingNotes = notes;
         if (error || !data || typeof data !== 'object' || Array.isArray(data)) throw error || new Error('Invalid collections');
         const entries = Object.entries(data).filter(([id,item]) => /^[a-z0-9][a-z0-9_-]{0,63}$/.test(id) && item?.visible === true).sort((a,b)=>a[1].display_order-b[1].display_order || a[0].localeCompare(b[0]));
         const count = document.getElementById('published-backdrop-count');
@@ -997,9 +1003,37 @@ function updatePaxOptions() {
     pax.add(new Option(n + (bookingLanguage === 'en' ? (n===1?' guest':' guests') : ' orang'),String(n)));
   }
   pax.value = String(Math.min(previous,max));
-  const note = document.getElementById('pax-limit-note');
-  note.textContent = selected ? ' ' + selected.name + (bookingLanguage === 'en' ? ': maximum ' : ': maksimum ') + max + (bookingLanguage === 'en' ? ' guests.' : ' orang.') : '';
-  if (selected && max > 15) note.textContent += bookingLanguage === 'en' ? ' Two sessions required above 15 guests.' : ' Dua slot diperlukan melebihi 15 orang.';
+  renderBookingNotes(selected);
+}
+function renderBookingNotes(selected) {
+  const en = bookingLanguage === 'en';
+  const config = selected?.config;
+  const validNumber = (value, min) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && Number(value) >= min;
+  const included = validNumber(config?.included_pax, 1) ? Number(config.included_pax) : null;
+  const extra = validNumber(config?.extra_pax_price, 0) ? Number(config.extra_pax_price) : null;
+  const values = {backdrop_name:selected?.name, max_pax:selected?.max, included_pax:included, extra_pax_price:extra};
+  const saved = selected && Object.hasOwn(publicBookingNotes,deco.value) ? publicBookingNotes[deco.value]?.[bookingLanguage] : null;
+  let fallback = '';
+  if (selected && included !== null && extra !== null) fallback = en ? `Additional charge of RM${extra} per person after ${included} guests.` : `Caj tambahan RM${extra} seorang selepas ${included} orang.`;
+  else fallback = en ? 'Additional charges depend on the selected setting.' : 'Caj tambahan mengikut dekorasi yang dipilih.';
+  if (selected) fallback += en ? ` ${selected.name}: maximum ${selected.max} guests.` : ` ${selected.name}: maksimum ${selected.max} orang.`;
+  const two = selected?.max > 15;
+  const twoText = en ? 'Two sessions required above 15 guests.' : 'Dua slot diperlukan melebihi 15 orang.';
+  if (two) fallback += ' ' + twoText;
+  function resolve(template, defaultText) {
+    if (typeof template !== 'string' || !template.trim()) return defaultText;
+    let unresolved = false;
+    const result = template.replace(/\{([a-z_]+)\}/g, (match,key) => {
+      if (!Object.hasOwn(values,key) || values[key] == null) { unresolved = true; return match; }
+      return String(values[key]);
+    });
+    return unresolved ? defaultText : result;
+  }
+  let caption = resolve(saved?.pax_note, fallback);
+  if (two && !caption.includes(twoText)) caption += ' ' + twoText;
+  document.getElementById('pax-limit-note').textContent = caption;
+  const child = resolve(saved?.children_note, en ? 'Children under 5 years old are not included in the guest count.' : 'Kanak-kanak di bawah umur 5 tahun tidak dikira dalam jumlah orang.');
+  document.getElementById('children-policy-note').textContent = child.startsWith('*') ? child : '*' + child;
 }
 pax.addEventListener("change", updateSummary);
 
