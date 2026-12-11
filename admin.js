@@ -1000,9 +1000,9 @@ dayOffAdd.disabled=true;
 const dayOffStatus=sh_se('p','',dayOffSection,'general-status');
 dayOffStatus.setAttribute('role','status');
 
-sh_se('h3',copy('Senarai Hari Cuti','Scheduled Day Offs'),dayOffSection);
-
-const dayOffList=sh_se('div','',dayOffSection,'day-off-list');
+const dayOffDetails=sh_se('details','',dayOffSection,'day-off-details');
+const dayOffSummary=sh_se('summary',copy('Senarai Hari Cuti','Scheduled Day Offs'),dayOffDetails);
+const dayOffList=sh_se('div','',dayOffDetails,'day-off-list');
 
 let dayOffRegistry=[];
 let dayOffBusy=false;
@@ -1029,6 +1029,7 @@ async function loadDayOffs(){
     if(!panel.isConnected)return;
 
     dayOffList.replaceChildren();
+    dayOffSummary.textContent=copy('Senarai Hari Cuti','Scheduled Day Offs')+' ('+rows.length+')';
 
     if(!rows.length){
         sh_se('p',copy(
@@ -1041,7 +1042,7 @@ async function loadDayOffs(){
     for(const row of rows){
 
         const card=sh_se('article','',
-            dayOffList,'general-section');
+            dayOffList,'day-off-row');
 
        const backdropName=row.backdrop_id
     ? decoLabel(row.backdrop_id)
@@ -1053,15 +1054,14 @@ async function loadDayOffs(){
                 ? row.start_date+' — '+row.end_date
                 : row.start_date;
 
-        sh_se('strong',dateLabel,card);
-        sh_se('p',backdropName,card);
-
-        if(row.reason){
-            sh_se('p',row.reason,card);
-        }
+        const info=sh_se('div','',card,'day-off-info');
+        sh_se('strong',dateLabel,info);
+        sh_se('p',backdropName+(row.reason?' · '+row.reason:''),info);
 
         const remove=sh_se('button',
-            copy('Buang hari cuti','Remove Day Off'),card);
+            '🗑',card,'secondary day-off-remove');
+        remove.title=copy('Buang hari cuti','Remove Day Off');
+        remove.setAttribute('aria-label',remove.title+' '+dateLabel);
 
         remove.type='button';
 
@@ -1258,26 +1258,26 @@ void mountAvailabilityMessages(panel,copy);
 
 // Availability captions: separate save from booking configuration.
 async function mountAvailabilityMessages(panel,copy){
- const section=sh_se('section','',panel,'general-section availability-messages');
- sh_se('h3',copy('Mesej Ketersediaan','Availability Messages'),section);
+ const section=sh_se('details','',panel,'general-section availability-messages');
+ section.open=true;
+ sh_se('summary',copy('Mesej Ketersediaan','Availability Messages'),section);
  sh_se('p',copy('Ubah mesej yang dipaparkan kepada pelanggan.','Customize customer booking messages.'),section);
  const status=sh_se('p',copy('Memuatkan…','Loading…'),section,'general-status');status.setAttribute('role','status');
  const defaults={day_off:['Studio ditutup pada tarikh ini. Sila pilih tarikh lain.','The studio is closed on this date. Please select another date.'],fully_booked:['Semua slot telah ditempah. Sila pilih tarikh lain.','All sessions are fully booked. Please select another date.'],booking_closed:['Tempahan akan dibuka tidak lama lagi.','Bookings will open soon.'],no_available_slots:['Tiada sesi tersedia pada tarikh ini.','No sessions are available on this date.']};
  try{
  const saved=await frameRpc('satwo_get_availability_messages');if(!section.isConnected)return;
  const draft={};for(const [key,values] of Object.entries(defaults)){draft[key]={};for(const [i,lang] of ['ms','en'].entries()){const old=saved?.[key]?.[lang];draft[key][lang]={mode:'custom',custom:old?.mode==='custom'&&old.custom?.trim()?old.custom:old?.mode==='short'?({day_off:['Studio ditutup.','Studio closed.'],fully_booked:['Slot penuh.','Fully booked.'],booking_closed:['Tempahan ditutup.','Bookings closed.'],no_available_slots:['Tiada slot.','No available slots.']}[key][i]):values[i]};}}
- const form=sh_se('form','',section,'general-form');form.style.cssText='display:grid;gap:12px;max-width:620px';
+ const form=sh_se('form','',section,'general-form');form.classList.add('availability-form');
  const type=sh_se('select','',sh_se('label',copy('Jenis mesej','Message type'),form));
  for(const [key,ms,en] of [['day_off','Hari cuti','Day Off'],['fully_booked','Slot penuh','Fully Booked'],['booking_closed','Tempahan ditutup','Booking Closed'],['no_available_slots','Tiada slot tersedia','No Available Slots']]){sh_se('option',copy(ms,en),type).value=key;}
  const lang=sh_se('select','',sh_se('label',copy('Bahasa caption','Caption language'),form));for(const [key,label] of [['ms','Bahasa Melayu'],['en','English']])sh_se('option',label,lang).value=key;lang.value=adminLanguage==='en'?'en':'ms';
- const input=sh_se('textarea','',sh_se('label','Custom caption',form));input.rows=3;input.maxLength=300;input.required=true;input.style.cssText='width:100%;box-sizing:border-box;resize:vertical;font:inherit;padding:10px;border:1px solid #d8d5c8;border-radius:8px;background:transparent;color:inherit';
- const count=sh_se('small','',form);sh_se('small',copy('Pratonton langsung','Live preview'),form);
- const preview=sh_se('div','',form);preview.style.cssText='padding:18px;text-align:center;background:rgba(104,107,80,.09);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere';
- const buttons=sh_se('div','',form);buttons.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
- const reset=sh_se('button',copy('Reset caption','Reset caption'),buttons,'secondary');reset.type='button';reset.style.width='auto';
+ const input=sh_se('textarea','',sh_se('label',copy('Mesej tersuai','Custom caption'),form,'availability-caption'));input.rows=2;input.maxLength=300;input.required=true;input.style.cssText='width:100%;box-sizing:border-box;resize:vertical;font:inherit;padding:10px;border:1px solid #d8d5c8;border-radius:8px;background:transparent;color:inherit';
+ const count=sh_se('small','',form,'availability-count');
+ const buttons=sh_se('div','',form,'availability-actions');
+ const reset=sh_se('button',copy('Reset mesej','Reset caption'),buttons,'secondary');reset.type='button';reset.style.width='auto';
  const save=sh_se('button',copy('Simpan mesej','Save Messages'),buttons);save.type='submit';save.style.width='auto';
  function render(){input.value=draft[type.value][lang.value].custom;update();}
- function update(){preview.textContent=input.value;count.textContent=input.value.length+' / 300';}
+ function update(){count.textContent=input.value.length+' / 300';}
  type.onchange=lang.onchange=render;input.oninput=()=>{draft[type.value][lang.value].custom=input.value;update();status.textContent='';};
  reset.onclick=()=>{draft[type.value][lang.value].custom=defaults[type.value][lang.value==='en'?1:0];render();status.textContent=copy('Caption direset. Simpan untuk terapkan.','Caption reset. Save to apply.');};
  form.onsubmit=e=>{e.preventDefault();for(const [key,langs] of Object.entries(draft))for(const [l,entry] of Object.entries(langs)){if(!entry.custom.trim()||entry.custom.length>300){type.value=key;lang.value=l;render();input.focus();status.textContent=copy('Caption mesti mengandungi 1–300 aksara.','Caption must contain 1–300 characters.');return;}}run(async()=>{try{const payload=JSON.parse(JSON.stringify(draft));await frameRpc('satwo_save_availability_messages',{p_messages:payload});if(section.isConnected)status.textContent=copy('Mesej berjaya disimpan.','Messages saved successfully.');}catch(err){status.textContent=err.message;}});};

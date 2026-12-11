@@ -497,3 +497,22 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
     min-height: 36px;
     box-sizing: border-box;
 }
+
+/* Compact booking configuration: scoped to day offs and captions. */
+.booking-config .day-off-details {margin-top:12px;border-top:1px solid #deded3;padding-top:12px;}
+.booking-config .day-off-details>summary,.booking-config .availability-messages>summary {color:#686b50;cursor:pointer;font-weight:600;margin:0;}
+.booking-config .day-off-details[open]>summary,.booking-config .availability-messages[open]>summary {margin-bottom:12px;}
+.booking-config .day-off-list {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-height:340px;overflow-y:auto;overscroll-behavior:contain;}
+.booking-config .day-off-row {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border:1px solid #deded3;border-radius:7px;min-width:0;}
+.booking-config .day-off-info {min-width:0;overflow-wrap:anywhere;}
+.booking-config .day-off-info strong {font-size:14px;line-height:1.4;}
+.booking-config .day-off-info p {font-size:12px;margin:3px 0 0;line-height:1.4;}
+.booking-config .day-off-list .day-off-remove {flex:none;width:36px;min-width:36px;min-height:36px;padding:4px;margin:0;}
+.booking-config .availability-messages {margin-top:12px;width:100%;}
+.booking-config .availability-form {width:100%;max-width:none;gap:10px;}
+.booking-config .availability-caption,.booking-config .availability-count,.booking-config .availability-actions {grid-column:1/-1;}
+.booking-config .availability-count {text-align:right;font-size:12px;}
+.booking-config .availability-actions {display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
+.booking-config .availability-actions button {width:auto;margin:0;}
+.booking-config .availability-messages .general-status:empty {display:none;}
+@media(max-width:760px){.booking-config .availability-form {grid-template-columns:minmax(0,1fr);}.booking-config .day-off-row {padding:8px;}}
