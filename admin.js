@@ -625,9 +625,7 @@ async function openAppearance(body,grid,language,copy){
  }
  sh_se('small',copy('Auto menggunakan pemboleh ubah. Custom: masukkan nilai dan unit sendiri. Paparan sahaja, bukan peraturan tempahan.','Auto uses variables. Custom: enter your own value and unit. Display only; booking rules are unchanged.'),highlightSection);
 
- sh_se('small',copy('Pilih ruangan teks, kemudian klik pemboleh ubah.','Select a text field, then click a variable.'),highlightSection);
- const tokenRow=sh_se('div','',highlightSection,'highlight-tokens');const highlightButtons=[];
- for(const token of ['{session_minutes}','{included_pax}','{backdrop_count}']){const btn=sh_se('button',token,tokenRow);btn.type='button';highlightButtons.push(btn);btn.onmousedown=e=>e.preventDefault();btn.onclick=()=>{const input=activeHighlight||highlightInputs.heading_1;const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;const next=input.value.slice(0,start)+token+input.value.slice(end);if(next.length>input.maxLength)return;input.value=next;input.oninput();input.focus();input.setSelectionRange(start+token.length,start+token.length);};}
+ const highlightButtons=[];
  const highlightReset=sh_se('button',copy('Reset caption bahasa ini','Reset captions for this language'),highlightSection,'appearance-type-reset');highlightReset.type='button';highlightButtons.push(highlightReset);
  highlightReset.onclick=()=>{const lang=highlightLang.value;working.studio_highlights={...working.studio_highlights,[lang]:{...highlightDefaults[lang]}};render();};
  highlightVisible.onchange=()=>{working.studio_highlights={...working.studio_highlights,visible:highlightVisible.checked};render();};
@@ -1391,14 +1389,22 @@ async function mountBookingNotes(panel,copy){
  bookingUiSelect(deco,'notesBackdrop',deco.value);
  function defaults(id,l){const r=rows.find(x=>x.id===id);const two=Number(r?.max_pax)>15;return l==='en'?{pax_note:'Additional charge of RM{extra_pax_price} per person after {included_pax} guests. {backdrop_name}: maximum {max_pax} guests.'+(two?' Two sessions required above 15 guests.':''),children_note:'Children under 5 years old are not included in the guest count.'}:{pax_note:'Caj tambahan RM{extra_pax_price} seorang selepas {included_pax} orang. {backdrop_name}: maksimum {max_pax} orang.'+(two?' Dua slot diperlukan melebihi 15 orang.':''),children_note:'Kanak-kanak di bawah umur 5 tahun tidak dikira dalam jumlah orang.'};}
  const draft={};for(const r of rows){draft[r.id]={};for(const l of ['ms','en']){const d=defaults(r.id,l);draft[r.id][l]={};for(const k of Object.keys(d))draft[r.id][l][k]=typeof saved[r.id]?.[l]?.[k]==='string'&&saved[r.id][l][k].trim()?saved[r.id][l][k]:d[k];}}
- const inputs={};const counts={};
- function field(k,ms,en){const label=sh_se('label',copy(ms,en),form,'availability-caption');const input=sh_se('textarea','',label);input.rows=2;input.maxLength=500;inputs[k]=input;counts[k]=sh_se('small','',form,'availability-count');input.oninput=()=>{draft[deco.value][lang.value][k]=input.value;counts[k].textContent=input.value.length+' / 500';status.textContent='';};return input;}
- const pax=field('pax_note','Maklumat tambahan pax','Additional pax information');
- const tokens=sh_se('div','',form,'booking-note-tokens');sh_se('small',copy('Pemboleh ubah automatik:','Dynamic variables:'),tokens);
- for(const token of ['{extra_pax_price}','{included_pax}','{backdrop_name}','{max_pax}']){const b=sh_se('button',token,tokens,'secondary');b.textContent=token;b.type='button';b.onclick=()=>{const start=pax.selectionStart??pax.value.length,end=pax.selectionEnd??start;const next=pax.value.slice(0,start)+token+pax.value.slice(end);if(next.length>500)return;pax.value=next;pax.oninput();pax.focus();pax.setSelectionRange(start+token.length,start+token.length);};}
+ const inputs={},counts={},modes={},manual={};
+ const current=()=>draft[deco.value][lang.value];
+ const isAuto=k=>current()[k]===defaults(deco.value,lang.value)[k];
+ function field(k,ms,en){
+ const mode=sh_se('select','',sh_se('label',copy(ms,en)+' — '+copy('Mod paparan','Display mode'),form,'availability-caption'));
+ sh_se('option',copy('Auto — ikut tetapan','Auto — use settings'),mode).value='auto';
+ sh_se('option',copy('Custom — teks manual','Custom — manual text'),mode).value='custom';modes[k]=mode;
+ const label=sh_se('label',copy(ms,en),form,'availability-caption');const input=sh_se('textarea','',label);input.rows=2;input.maxLength=500;inputs[k]=input;counts[k]=sh_se('small','',form,'availability-count');
+ const key=()=>JSON.stringify([deco.value,lang.value,k]);
+ mode.onchange=()=>{const selected=mode.value;if(selected==='auto'){manual[key()]=current()[k];current()[k]=defaults(deco.value,lang.value)[k];}else{current()[k]=manual[key()]??current()[k];}render();if(selected==='custom'){mode.value='custom';input.readOnly=false;input.focus();}status.textContent='';};
+ input.oninput=()=>{current()[k]=input.value;counts[k].textContent=input.value.length+' / 500';status.textContent='';};
+ }
+ field('pax_note','Maklumat tambahan pax','Additional pax information');
  field('children_note','Polisi kanak-kanak','Children policy');
  const actions=sh_se('div','',form,'availability-actions');const reset=sh_se('button',copy('Reset nota','Reset Notes'),actions,'secondary');reset.type='button';const save=sh_se('button',copy('Simpan nota','Save Notes'),actions);save.type='submit';
- function render(){for(const k of Object.keys(inputs)){inputs[k].value=draft[deco.value][lang.value][k];counts[k].textContent=inputs[k].value.length+' / 500';}}
+ function render(){for(const k of Object.keys(inputs)){inputs[k].value=draft[deco.value][lang.value][k];counts[k].textContent=inputs[k].value.length+' / 500';modes[k].value=isAuto(k)?'auto':'custom';inputs[k].readOnly=isAuto(k);}}
  deco.onchange=lang.onchange=()=>{render();status.textContent='';};reset.onclick=()=>{draft[deco.value][lang.value]=defaults(deco.value,lang.value);render();status.textContent=copy('Nota direset. Simpan untuk terapkan.','Notes reset. Save to apply.');};
  form.onsubmit=e=>{e.preventDefault();const id=deco.value;const payload=JSON.parse(JSON.stringify(draft[id]));run(async()=>{try{await frameRpc('satwo_save_booking_notes',{p_backdrop_id:id,p_notes:payload});if(section.isConnected)status.textContent=copy('Nota dekorasi berjaya disimpan.','Backdrop notes saved successfully.');}catch(err){status.textContent=err.message;}});};
  sh_se('p',copy('Simpan nota untuk setiap dekorasi secara berasingan. Nota kosong menggunakan ayat asal apabila integrasi pelanggan siap.','Save each backdrop separately. Blank notes use the original text once customer integration is ready.'),section);
