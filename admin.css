@@ -524,3 +524,31 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
 .booking-config .booking-note-tokens{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
 .booking-config .booking-note-tokens button{width:auto;min-height:28px;padding:4px 8px;margin:0;font-size:11px;}
 .booking-config .booking-notes .general-status:empty{display:none;}
+
+/* Booking Configuration: consistent animated chevrons. */
+.booking-config details > summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    list-style: none;
+    cursor: pointer;
+}
+.booking-config details > summary::-webkit-details-marker { display: none; }
+.booking-config details > summary::marker { content: ''; }
+.booking-config details > summary::before {
+    content: '';
+    display: block;
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    box-sizing: border-box;
+    border-right: 1.7px solid #686d52;
+    border-bottom: 1.7px solid #686d52;
+    transform: rotate(-45deg);
+    transition: transform 180ms ease;
+}
+.booking-config details[open] > summary::before { transform: rotate(45deg); }
+.booking-config details > summary:focus-visible { outline: 2px solid #686d52; outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) {
+    .booking-config details > summary::before { transition: none; }
+}

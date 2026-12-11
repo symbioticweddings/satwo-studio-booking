@@ -935,9 +935,9 @@ async function openBookingConfiguration(body,grid,language,copy){
 
   const save=sh_se('button',copy('Simpan konfigurasi','Save Configuration'),form);
   save.type='submit';
-const dayOffSection=sh_se('section','',panel,'general-section day-off-section');
-
-sh_se('h3',copy('Pengurusan Hari Cuti','Day Off Management'),dayOffSection);
+const dayOffSection=sh_se('details','',panel,'general-section day-off-section');
+bookingUiDetails(dayOffSection,'dayOffManagement',true);
+sh_se('summary',copy('Pengurusan Hari Cuti','Day Off Management'),dayOffSection);
 
 sh_se('p',copy(
     'Urus hari cuti studio tanpa mengubah jadual operasi asal.',
