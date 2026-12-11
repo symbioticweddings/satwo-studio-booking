@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);let factorId=null,busy=false;
 const navKey='satwo-admin-navigation-v1';
 function readNav(){try{const v=JSON.parse(sessionStorage.getItem(navKey)||'null');if(v&&Number.isInteger(v.page)&&v.page>=0&&v.page<=9)return {page:v.page,sub:v.page===8&&['general','appearance','backdrops','language','pricing','whatsapp','terms','booking'].includes(v.sub)?v.sub:'',backdrop:v.page===8&&v.sub==='backdrops'?v.backdrop:null};}catch{}return {page:0,sub:''};}
 function saveNav(page,sub='',backdrop=null){try{sessionStorage.setItem(navKey,JSON.stringify({page,sub,backdrop}));}catch{}}
-function clearNav(){try{sessionStorage.removeItem(navKey);}catch{}}
+function clearNav(){try{sessionStorage.removeItem(navKey);sessionStorage.removeItem('satwo-admin-schedule-date-v1');}catch{}scheduleDate=new Date(Date.now()+8*3600000).toISOString().slice(0,10);}
 async function restoreNav(a,route){navigate(route.page);saveNav(route.page,route.sub,route.backdrop);const loaders=[loadOverview,()=>loadBookings(0),loadSchedule,loadPayments,loadShooters,loadFrames,loadVouchers,loadReport,()=>loadLanguageSettings(a,route.sub,route.backdrop),loadPhotoDeliveries];await loaders[route.page]();if(route.page!==0){try{const {data,error}=await db.rpc('get_studio_dashboard');if(!error&&data&&!$('ready').hidden){const state=data.booking_enabled===true?tr('BUKA'):data.booking_enabled===false?tr('TUTUP'):'—';$('bookingStatus').textContent='Public booking: '+state;$('systemBooking').textContent='Booking: '+state;}}catch{}}}
 function show(id){$('sessionLoading').hidden=true;document.body.classList.toggle('dashboard',id==='ready');if(id==='ready'){$('logoutSlot').append($('logout'));}else{clearLanguageSettings();clearReport();clearOverview();clearBookings();clearSchedule();clearPayments();clearShooters();clearFrames();clearVouchers();$('photoPanel').replaceChildren();document.querySelector('main').insertBefore($('logout'),document.querySelector('footer'));}for(const x of ['login','mfa','ready'])$(x).hidden=x!==id;$('logout').hidden=id==='login';$('qr').hidden=true;$('otp').value='';}
 function message(s){$('message').textContent=s;}
@@ -136,7 +136,11 @@ document.querySelectorAll('[data-jump]').forEach(b=>b.addEventListener('click',(
 
 
 // Schedule management: authenticated RPCs only.
-let scheduleDate=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+const scheduleDateKey='satwo-admin-schedule-date-v1';
+function validScheduleDate(v){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v;}
+function readScheduleDate(){try{const v=sessionStorage.getItem(scheduleDateKey);if(validScheduleDate(v))return v;}catch{}return new Date(Date.now()+8*3600000).toISOString().slice(0,10);}
+let scheduleDate=readScheduleDate();
+function setScheduleDate(v){if(!validScheduleDate(v))return false;scheduleDate=v;try{sessionStorage.setItem(scheduleDateKey,v);}catch{}return true;}
 let scheduleSeq=0;
 function clearSchedule(){scheduleSeq++;$('schedulePanel').replaceChildren();}
 function se(tag,text,parent,cls=''){const e=document.createElement(tag);e.textContent=(['label','button','option','summary','small','dt'].includes(tag)||cls.startsWith('frame-status'))?tr(text):text;e.className=cls;parent.append(e);return e;}
@@ -145,8 +149,8 @@ async function loadSchedule(){
  const seq=++scheduleSeq,root=$('schedulePanel');root.replaceChildren();
  const toolbar=se('div','',root,'schedule-toolbar');
  const date=se('input','',toolbar);date.type='date';date.setAttribute('aria-label','Tarikh jadual');date.value=scheduleDate;
- const move=n=>{const d=new Date(date.value+'T12:00:00Z');if(!Number.isFinite(+d))return;d.setUTCDate(d.getUTCDate()+n);scheduleDate=d.toISOString().slice(0,10);run(loadSchedule);};
- sb('‹ Sebelum',toolbar,()=>move(-1));sb('Seterusnya ›',toolbar,()=>move(1));sb('Refresh',toolbar,()=>{if(date.value){scheduleDate=date.value;run(loadSchedule);}});date.onchange=()=>{if(date.value){scheduleDate=date.value;run(loadSchedule);}};
+ const move=n=>{const d=new Date(date.value+'T12:00:00Z');if(!Number.isFinite(+d))return;d.setUTCDate(d.getUTCDate()+n);setScheduleDate(d.toISOString().slice(0,10));run(loadSchedule);};
+ sb('‹ Sebelum',toolbar,()=>move(-1));sb('Seterusnya ›',toolbar,()=>move(1));sb('Refresh',toolbar,()=>{if(setScheduleDate(date.value)){run(loadSchedule);}});date.onchange=()=>{if(setScheduleDate(date.value)){run(loadSchedule);}};
  const info=se('p',tr('Memuatkan jadual…'),root,'schedule-info');info.setAttribute('role','status');
  const {data,error}=await db.rpc('admin_get_daily_schedule',{p_date:scheduleDate});
  if(seq!==scheduleSeq||$('ready').hidden||root.hidden)return;
