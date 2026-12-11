@@ -1220,6 +1220,7 @@ option.value=row.id;
 
 void initDayOffs();
 void mountAvailabilityMessages(panel,copy);
+void mountBookingNotes(panel,copy);
   form.onsubmit=e=>{
    e.preventDefault();
    if(!form.reportValidity())return;
@@ -1281,6 +1282,40 @@ async function mountAvailabilityMessages(panel,copy){
  type.onchange=lang.onchange=render;input.oninput=()=>{draft[type.value][lang.value].custom=input.value;update();status.textContent='';};
  reset.onclick=()=>{draft[type.value][lang.value].custom=defaults[type.value][lang.value==='en'?1:0];render();status.textContent=copy('Caption direset. Simpan untuk terapkan.','Caption reset. Save to apply.');};
  form.onsubmit=e=>{e.preventDefault();for(const [key,langs] of Object.entries(draft))for(const [l,entry] of Object.entries(langs)){if(!entry.custom.trim()||entry.custom.length>300){type.value=key;lang.value=l;render();input.focus();status.textContent=copy('Caption mesti mengandungi 1–300 aksara.','Caption must contain 1–300 characters.');return;}}run(async()=>{try{const payload=JSON.parse(JSON.stringify(draft));await frameRpc('satwo_save_availability_messages',{p_messages:payload});if(section.isConnected)status.textContent=copy('Mesej berjaya disimpan.','Messages saved successfully.');}catch(err){status.textContent=err.message;}});};
+ render();status.textContent='';
+ }catch(err){status.textContent=err.message;}
+}
+
+// Per-backdrop booking notes, independent of pricing and schedule.
+async function mountBookingNotes(panel,copy){
+ const section=sh_se('details','',panel,'general-section booking-notes');
+ sh_se('summary',copy('Nota Tempahan','Booking Notes'),section);
+ sh_se('p',copy('Ubah nota pelanggan mengikut dekorasi.','Customize customer notes for each backdrop.'),section);
+ const status=sh_se('p',copy('Memuatkan…','Loading…'),section,'general-status');status.setAttribute('role','status');
+ try{
+ const [registry,saved]=await Promise.all([frameRpc('satwo_get_backdrop_registry'),frameRpc('satwo_get_booking_notes')]);
+ if(!section.isConnected)return;
+ if(!Array.isArray(registry)||!saved||typeof saved!=='object')throw Error('Invalid booking notes response');
+ const rows=registry.filter(r=>!r.is_archived);if(!rows.length){status.textContent=copy('Tiada dekorasi.','No backdrops.');return;}
+ const form=sh_se('form','',section,'general-form availability-form');
+ const deco=sh_se('select','',sh_se('label',copy('Dekorasi','Backdrop'),form));
+ for(const r of rows){const name=backdropNames[r.id]?.display_name||r.name||decoLabel(r.id);sh_se('option',name,deco).value=r.id;}
+ const lang=sh_se('select','',sh_se('label',copy('Bahasa caption','Caption language'),form));
+ for(const [k,label] of [['ms','Bahasa Melayu'],['en','English']])sh_se('option',label,lang).value=k;
+ lang.value=adminLanguage==='en'?'en':'ms';
+ function defaults(id,l){const r=rows.find(x=>x.id===id);const two=Number(r?.max_pax)>15;return l==='en'?{pax_note:'Additional charge of RM{extra_pax_price} per person after {included_pax} guests. {backdrop_name}: maximum {max_pax} guests.'+(two?' Two sessions required above 15 guests.':''),children_note:'Children under 5 years old are not included in the guest count.'}:{pax_note:'Caj tambahan RM{extra_pax_price} seorang selepas {included_pax} orang. {backdrop_name}: maksimum {max_pax} orang.'+(two?' Dua slot diperlukan melebihi 15 orang.':''),children_note:'Kanak-kanak di bawah umur 5 tahun tidak dikira dalam jumlah orang.'};}
+ const draft={};for(const r of rows){draft[r.id]={};for(const l of ['ms','en']){const d=defaults(r.id,l);draft[r.id][l]={};for(const k of Object.keys(d))draft[r.id][l][k]=typeof saved[r.id]?.[l]?.[k]==='string'&&saved[r.id][l][k].trim()?saved[r.id][l][k]:d[k];}}
+ const inputs={};const counts={};
+ function field(k,ms,en){const label=sh_se('label',copy(ms,en),form,'availability-caption');const input=sh_se('textarea','',label);input.rows=2;input.maxLength=500;inputs[k]=input;counts[k]=sh_se('small','',form,'availability-count');input.oninput=()=>{draft[deco.value][lang.value][k]=input.value;counts[k].textContent=input.value.length+' / 500';status.textContent='';};return input;}
+ const pax=field('pax_note','Maklumat tambahan pax','Additional pax information');
+ const tokens=sh_se('div','',form,'booking-note-tokens');sh_se('small',copy('Pemboleh ubah automatik:','Dynamic variables:'),tokens);
+ for(const token of ['{extra_pax_price}','{included_pax}','{backdrop_name}','{max_pax}']){const b=sh_se('button',token,tokens,'secondary');b.textContent=token;b.type='button';b.onclick=()=>{const start=pax.selectionStart??pax.value.length,end=pax.selectionEnd??start;const next=pax.value.slice(0,start)+token+pax.value.slice(end);if(next.length>500)return;pax.value=next;pax.oninput();pax.focus();pax.setSelectionRange(start+token.length,start+token.length);};}
+ field('children_note','Polisi kanak-kanak','Children policy');
+ const actions=sh_se('div','',form,'availability-actions');const reset=sh_se('button',copy('Reset nota','Reset Notes'),actions,'secondary');reset.type='button';const save=sh_se('button',copy('Simpan nota','Save Notes'),actions);save.type='submit';
+ function render(){for(const k of Object.keys(inputs)){inputs[k].value=draft[deco.value][lang.value][k];counts[k].textContent=inputs[k].value.length+' / 500';}}
+ deco.onchange=lang.onchange=()=>{render();status.textContent='';};reset.onclick=()=>{draft[deco.value][lang.value]=defaults(deco.value,lang.value);render();status.textContent=copy('Nota direset. Simpan untuk terapkan.','Notes reset. Save to apply.');};
+ form.onsubmit=e=>{e.preventDefault();const id=deco.value;const payload=JSON.parse(JSON.stringify(draft[id]));run(async()=>{try{await frameRpc('satwo_save_booking_notes',{p_backdrop_id:id,p_notes:payload});if(section.isConnected)status.textContent=copy('Nota dekorasi berjaya disimpan.','Backdrop notes saved successfully.');}catch(err){status.textContent=err.message;}});};
+ sh_se('p',copy('Simpan nota untuk setiap dekorasi secara berasingan. Nota kosong menggunakan ayat asal apabila integrasi pelanggan siap.','Save each backdrop separately. Blank notes use the original text once customer integration is ready.'),section);
  render();status.textContent='';
  }catch(err){status.textContent=err.message;}
 }

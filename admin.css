@@ -516,3 +516,11 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
 .booking-config .availability-actions button {width:auto;margin:0;}
 .booking-config .availability-messages .general-status:empty {display:none;}
 @media(max-width:760px){.booking-config .availability-form {grid-template-columns:minmax(0,1fr);}.booking-config .day-off-row {padding:8px;}}
+
+/* Compact booking notes editor */
+.booking-config .booking-notes{margin-top:12px;width:100%;}
+.booking-config .booking-notes>summary{color:#686b50;cursor:pointer;font-weight:600;}
+.booking-config .booking-notes textarea{width:100%;box-sizing:border-box;resize:vertical;font:inherit;padding:10px;border:1px solid #d8d5c8;border-radius:8px;background:transparent;color:inherit;}
+.booking-config .booking-note-tokens{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+.booking-config .booking-note-tokens button{width:auto;min-height:28px;padding:4px 8px;margin:0;font-size:11px;}
+.booking-config .booking-notes .general-status:empty{display:none;}
