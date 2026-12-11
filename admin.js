@@ -611,7 +611,20 @@ async function openAppearance(body,grid,language,copy){
  const highlightInputs={};let activeHighlight=null;
  const highlightValue=k=>working.studio_highlights?.[highlightLang.value]?.[k]??highlightDefaults[highlightLang.value][k];
  function setHighlight(k,v){const lang=highlightLang.value;working.studio_highlights={...working.studio_highlights,[lang]:{...working.studio_highlights?.[lang],[k]:v}};render();}
- for(let i=1;i<=3;i++){const group=sh_se('div','',highlightSection,'appearance-type-group');sh_se('h4','Highlight 0'+i,group);for(const field of ['heading','description']){const k=field+'_'+i;const label=sh_se('label',field==='heading'?copy('Tajuk','Heading'):copy('Penerangan','Description'),group);const input=sh_se('input','',label);input.type='text';input.maxLength=field==='heading'?100:200;highlightInputs[k]=input;input.onfocus=()=>{activeHighlight=input;};input.oninput=()=>setHighlight(k,input.value);}}
+ const highlightModes={},highlightTokens=['{session_minutes}','{included_pax}','{backdrop_count}'];
+ const manualHeadings={};
+ for(let i=1;i<=3;i++){
+  const group=sh_se('div','',highlightSection,'appearance-type-group');sh_se('h4','Highlight 0'+i,group);
+  const k='heading_'+i,token=highlightTokens[i-1];
+  const mode=sh_se('select','',sh_se('label',copy('Mod paparan','Display mode'),group));
+  sh_se('option',copy('Auto — ikut tetapan','Auto — use settings'),mode).value='auto';
+  sh_se('option',copy('Custom — teks manual','Custom — manual text'),mode).value='custom';
+  highlightModes[k]=mode;
+  mode.onchange=()=>{const lang=highlightLang.value,cacheKey=lang+k,old=highlightValue(k);if(mode.value==='auto'){manualHeadings[cacheKey]=old;setHighlight(k,highlightDefaults[lang][k]);}else{setHighlight(k,manualHeadings[cacheKey]??old.replace(/1[–-]\{included_pax\}/g,'').replace(/\{(?:session_minutes|included_pax|backdrop_count)\}/g,'').trim());}highlightInputs[k].focus();};
+  for(const field of ['heading','description']){const key=field+'_'+i;const label=sh_se('label',field==='heading'?copy('Tajuk / nilai','Heading / value'):copy('Penerangan','Description'),group);const input=sh_se('input','',label);input.type='text';input.maxLength=field==='heading'?100:200;highlightInputs[key]=input;input.onfocus=()=>{activeHighlight=input;};input.oninput=()=>setHighlight(key,input.value);}
+ }
+ sh_se('small',copy('Auto menggunakan pemboleh ubah. Custom: masukkan nilai dan unit sendiri. Paparan sahaja, bukan peraturan tempahan.','Auto uses variables. Custom: enter your own value and unit. Display only; booking rules are unchanged.'),highlightSection);
+
  sh_se('small',copy('Pilih ruangan teks, kemudian klik pemboleh ubah.','Select a text field, then click a variable.'),highlightSection);
  const tokenRow=sh_se('div','',highlightSection,'highlight-tokens');const highlightButtons=[];
  for(const token of ['{session_minutes}','{included_pax}','{backdrop_count}']){const btn=sh_se('button',token,tokenRow);btn.type='button';highlightButtons.push(btn);btn.onmousedown=e=>e.preventDefault();btn.onclick=()=>{const input=activeHighlight||highlightInputs.heading_1;const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;const next=input.value.slice(0,start)+token+input.value.slice(end);if(next.length>input.maxLength)return;input.value=next;input.oninput();input.focus();input.setSelectionRange(start+token.length,start+token.length);};}
@@ -619,7 +632,7 @@ async function openAppearance(body,grid,language,copy){
  highlightReset.onclick=()=>{const lang=highlightLang.value;working.studio_highlights={...working.studio_highlights,[lang]:{...highlightDefaults[lang]}};render();};
  highlightVisible.onchange=()=>{working.studio_highlights={...working.studio_highlights,visible:highlightVisible.checked};render();};
  highlightLang.addEventListener('change',()=>{activeHighlight=null;render();});
- function renderHighlights(){highlightVisible.checked=working.studio_highlights?.visible!==false;highlightVisible.disabled=highlightLang.disabled=busy;for(const [k,input] of Object.entries(highlightInputs)){const v=highlightValue(k);if(input.value!==v)input.value=v;input.disabled=busy;}highlightButtons.forEach(b=>b.disabled=busy);}
+ function renderHighlights(){highlightVisible.checked=working.studio_highlights?.visible!==false;highlightVisible.disabled=highlightLang.disabled=busy;for(const [k,input] of Object.entries(highlightInputs)){const v=highlightValue(k);if(input.value!==v)input.value=v;input.disabled=busy;}for(const [k,mode] of Object.entries(highlightModes)){mode.value=highlightValue(k).includes(highlightTokens[Number(k.slice(-1))-1])?'auto':'custom';mode.disabled=busy;}highlightButtons.forEach(b=>b.disabled=busy);}
 
  // Keep the existing controls mounted so collapsing never discards edits.
  const colourSection=sh_se('section','',editor);
@@ -1289,7 +1302,17 @@ void mountBookingNotes(panel,copy);
      await openBookingConfiguration(body,grid,language,copy);
      alert(copy('Konfigurasi berjaya disimpan.','Configuration saved successfully.'));
     }catch(err){
-     status.textContent=err.message;
+     if(!panel.isConnected)return;
+     const conflict=/Future bookings or blocked slots exist/i.test(err.message||'');
+     const message=conflict?copy('Konfigurasi tidak disimpan. Tempahan atau slot disekat sedia ada mungkin terjejas.','Configuration not saved. Existing bookings or blocked slots may be affected.'):copy('Konfigurasi gagal disimpan: ','Configuration could not be saved: ')+err.message;
+     try{
+      const current=await frameRpc('satwo_get_booking_configuration');
+      if(!panel.isConnected)return;
+      if(!current||current.session_minutes==null)throw Error('Invalid configuration');
+      for(const [key,input] of Object.entries(fields)){const value=current[key]??'';input.value=input.type==='time'?String(value).slice(0,5):String(value);}
+      syncMode();updateInterval();
+      status.textContent=message+' '+copy('Nilai sebenar dimuat semula. Tempoh sesi: ','Saved values restored. Session duration: ')+current.session_minutes+copy(' minit.',' minutes.');
+     }catch(readError){status.textContent=message+' '+copy('Tidak dapat mengesahkan nilai database. Sila refresh.','Could not verify saved values. Please refresh.');}
     }
    });
   };
