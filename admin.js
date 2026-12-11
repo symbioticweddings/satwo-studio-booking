@@ -728,13 +728,14 @@ async function openBackdrops(body,grid,language,copy,restoreBackdrop=null){
  if(data.uses_default_session||data.uses_default_buffer)sh_se('small',t('Menggunakan tetapan lalai studio sehingga disimpan atau dikunci.','Using studio defaults until saved or locked.'),root);
  const total=sh_se('strong','',root,'timing-total');const bar=sh_se('div','',root,'timing-bar');const a=sh_se('span','',bar),b=sh_se('span','',bar);const controls=sh_se('div','',root,'timing-actions');
  let pending=false;const valid=()=>session.value!==''&&buffer.value!==''&&session.checkValidity()&&buffer.checkValidity();const dirty=()=>Number(session.value)!==Number(data.session_minutes)||Number(buffer.value)!==Number(data.buffer_minutes);
+ const needsSave=()=>dirty()||data.uses_default_session===true||data.uses_default_buffer===true;
  const saveTiming=button(controls,t('Simpan timing','Save timing'),()=>mutate('satwo_set_backdrop_timing',{p_session_minutes:Number(session.value),p_buffer_minutes:Number(buffer.value)}));
  const lockTiming=button(controls,data.timing_locked?t('Buka kunci','Unlock timing'):t('Kunci timing','Lock timing'),()=>{if(confirm(data.timing_locked?t('Buka kunci timing dekorasi ini?','Unlock this backdrop timing?'):t('Kunci timing yang disimpan? Selepas tempahan pertama, timing tidak boleh diubah.','Lock saved timing? After the first booking, timing cannot be changed.')))void mutate(data.timing_locked?'satwo_unlock_backdrop_timing':'satwo_lock_backdrop_timing',{});});
- function update(){const ok=valid(),x=Number(session.value),y=Number(buffer.value);total.textContent=ok?t('Jumlah interval: ','Total slot interval: ')+(x+y)+' min':'—';a.style.flex=ok?String(x):'1';b.style.flex=ok?String(y):'1';a.textContent=ok?x+'m':'';b.textContent=ok&&y?y+'m':'';b.hidden=ok&&y===0;saveTiming.disabled=pending||!allowed||data.timing_locked||!ok;lockTiming.disabled=pending||!allowed||!ok||dirty();}
+ function update(){const ok=valid(),x=Number(session.value),y=Number(buffer.value);total.textContent=ok?t('Jumlah interval: ','Total slot interval: ')+(x+y)+' min':'—';a.style.flex=ok?String(x):'1';b.style.flex=ok?String(y):'1';a.textContent=ok?x+'m':'';b.textContent=ok&&y?y+'m':'';b.hidden=ok&&y===0;saveTiming.disabled=pending||!allowed||data.timing_locked||!ok||!needsSave();lockTiming.disabled=pending||!allowed||!ok||dirty();}
  session.oninput=buffer.oninput=update;update();sh_se('p',t('Timing dikunci kekal selepas tempahan pertama, termasuk tempahan yang dibatalkan atau dipadam.','Timing becomes permanently locked after the first booking, including cancelled or deleted bookings.'),root,'timing-note');if(!allowed)sh_se('small',t('Edit memerlukan akses Owner, tempahan ditutup dan tiada slot disekat atau kunci kekal.','Editing requires Owner access, closed bookings and no blocked slots or permanent lock.'),root);
  async function mutate(rpc,args){
  if(pending||busy||registryBusy||!allowed||!valid())return;
- if(rpc==='satwo_set_backdrop_timing'&&data.timing_locked)return;
+ if(rpc==='satwo_set_backdrop_timing'&&(data.timing_locked||!needsSave()))return;
  if(rpc!=='satwo_set_backdrop_timing'&&dirty())return;
  pending=true;busy=true;
  const navControls=[back,collectionBack,...sectionTabs.querySelectorAll('button'),...Object.values(tabButtons)];
