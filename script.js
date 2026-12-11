@@ -1029,8 +1029,7 @@ function renderBookingNotes(selected) {
     });
     return unresolved ? defaultText : result;
   }
-  let caption = resolve(saved?.pax_note, fallback);
-  if (two && !caption.includes(twoText)) caption += ' ' + twoText;
+  const caption = resolve(saved?.pax_note, fallback);
   document.getElementById('pax-limit-note').textContent = caption;
   const child = resolve(saved?.children_note, en ? 'Children under 5 years old are not included in the guest count.' : 'Kanak-kanak di bawah umur 5 tahun tidak dikira dalam jumlah orang.');
   document.getElementById('children-policy-note').textContent = child.startsWith('*') ? child : '*' + child;
