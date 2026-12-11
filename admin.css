@@ -552,3 +552,6 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
 @media (prefers-reduced-motion: reduce) {
     .booking-config details > summary::before { transition: none; }
 }
+
+/* Studio Highlights editor */
+.appearance-type-group .highlight-visibility{display:flex;align-items:center;gap:8px;justify-content:flex-start}.appearance-type-group .highlight-visibility input{width:auto;accent-color:#64664e}.highlight-tokens{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.highlight-tokens button{font-size:11px;padding:5px 8px;overflow-wrap:anywhere;max-width:100%}
