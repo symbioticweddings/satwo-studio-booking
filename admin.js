@@ -810,6 +810,23 @@ async function openTerms(body,grid,language,copy){
  }catch(e){status.textContent=copy('Gagal memuatkan: ','Unable to load: ')+e.message;}
 }
 
+// Local UI preferences only; no booking data is stored here.
+function bookingUiRead(key,fallback){
+ try{return localStorage.getItem('satwo.bookingUI.v1.'+key)??fallback;}catch{return fallback;}
+}
+function bookingUiWrite(key,value){
+ try{localStorage.setItem('satwo.bookingUI.v1.'+key,String(value));}catch{}
+}
+function bookingUiDetails(box,key,defaultOpen){
+ box.open=bookingUiRead(key,defaultOpen?'1':'0')==='1';
+ box.addEventListener('toggle',()=>{if(box.isConnected)bookingUiWrite(key,box.open?'1':'0');});
+}
+function bookingUiSelect(select,key,fallback){
+ const saved=bookingUiRead(key,fallback);
+ if(Array.from(select.options).some(o=>o.value===saved))select.value=saved;
+ select.addEventListener('change',()=>bookingUiWrite(key,select.value));
+}
+
 async function openBookingConfiguration(body,grid,language,copy){
  saveNav(8,'booking');
  if(body.querySelector('.booking-config'))return;
@@ -842,9 +859,9 @@ async function openBookingConfiguration(body,grid,language,copy){
   const form=sh_se('form','',panel,'general-form');
   const fields={};
 
-  function section(ms,en){
+  function section(ms,en,key){
    const box=sh_se('details','',form,'general-section');
-   box.open=true;
+   bookingUiDetails(box,key,true);
    sh_se('summary',copy(ms,en),box);
    return sh_se('div','',box,'general-fields');
   }
@@ -856,7 +873,7 @@ async function openBookingConfiguration(body,grid,language,copy){
    return input;
   }
 
-  const period=section('Tempoh Tempahan','Booking Period');
+  const period=section('Tempoh Tempahan','Booking Period','period');
   const mode=sh_se('select','',sh_se('label',copy('Mod operasi','Operation mode'),period));
 
   for(const [v,ms,en] of [
@@ -888,13 +905,13 @@ async function openBookingConfiguration(body,grid,language,copy){
   mode.onchange=syncMode;
   syncMode();
 
-  const hours=section('Waktu Operasi','Operating Hours');
+  const hours=section('Waktu Operasi','Operating Hours','hours');
   field(hours,'opening_time','Waktu buka','Opening time','time').required=true;
   field(hours,'closing_time','Waktu tutup','Closing time','time').required=true;
   field(hours,'break_start','Rehat mula','Break start','time');
   field(hours,'break_end','Rehat tamat','Break end','time');
 
-  const duration=section('Sesi & Buffer','Session & Buffer');
+  const duration=section('Sesi & Buffer','Session & Buffer','duration');
   const session=field(duration,'session_minutes','Tempoh sesi (minit)','Session duration (minutes)','number');
   const buffer=field(duration,'buffer_minutes','Buffer (minit)','Buffer duration (minutes)','number');
 
@@ -913,7 +930,7 @@ async function openBookingConfiguration(body,grid,language,copy){
   session.oninput=buffer.oninput=updateInterval;
   updateInterval();
 
-  const raya=section('Konfigurasi Raya','Raya Configuration');
+  const raya=section('Konfigurasi Raya','Raya Configuration','raya');
   field(raya,'raya_first_date','Tarikh Raya pertama','First day of Raya','date').required=true;
 
   const save=sh_se('button',copy('Simpan konfigurasi','Save Configuration'),form);
@@ -1001,6 +1018,7 @@ const dayOffStatus=sh_se('p','',dayOffSection,'general-status');
 dayOffStatus.setAttribute('role','status');
 
 const dayOffDetails=sh_se('details','',dayOffSection,'day-off-details');
+bookingUiDetails(dayOffDetails,'dayOffList',false);
 const dayOffSummary=sh_se('summary',copy('Senarai Hari Cuti','Scheduled Day Offs'),dayOffDetails);
 const dayOffList=sh_se('div','',dayOffDetails,'day-off-list');
 
@@ -1260,7 +1278,7 @@ void mountBookingNotes(panel,copy);
 // Availability captions: separate save from booking configuration.
 async function mountAvailabilityMessages(panel,copy){
  const section=sh_se('details','',panel,'general-section availability-messages');
- section.open=true;
+ bookingUiDetails(section,'availability',true);
  sh_se('summary',copy('Mesej Ketersediaan','Availability Messages'),section);
  sh_se('p',copy('Ubah mesej yang dipaparkan kepada pelanggan.','Customize customer booking messages.'),section);
  const status=sh_se('p',copy('Memuatkan…','Loading…'),section,'general-status');status.setAttribute('role','status');
@@ -1271,7 +1289,8 @@ async function mountAvailabilityMessages(panel,copy){
  const form=sh_se('form','',section,'general-form');form.classList.add('availability-form');
  const type=sh_se('select','',sh_se('label',copy('Jenis mesej','Message type'),form));
  for(const [key,ms,en] of [['day_off','Hari cuti','Day Off'],['fully_booked','Slot penuh','Fully Booked'],['booking_closed','Tempahan ditutup','Booking Closed'],['no_available_slots','Tiada slot tersedia','No Available Slots']]){sh_se('option',copy(ms,en),type).value=key;}
- const lang=sh_se('select','',sh_se('label',copy('Bahasa caption','Caption language'),form));for(const [key,label] of [['ms','Bahasa Melayu'],['en','English']])sh_se('option',label,lang).value=key;lang.value=adminLanguage==='en'?'en':'ms';
+ const lang=sh_se('select','',sh_se('label',copy('Bahasa caption','Caption language'),form));for(const [key,label] of [['ms','Bahasa Melayu'],['en','English']])sh_se('option',label,lang).value=key;bookingUiSelect(lang,'availabilityLanguage',adminLanguage==='en'?'en':'ms');
+ bookingUiSelect(type,'availabilityType',type.value);
  const input=sh_se('textarea','',sh_se('label',copy('Mesej tersuai','Custom caption'),form,'availability-caption'));input.rows=2;input.maxLength=300;input.required=true;input.style.cssText='width:100%;box-sizing:border-box;resize:vertical;font:inherit;padding:10px;border:1px solid #d8d5c8;border-radius:8px;background:transparent;color:inherit';
  const count=sh_se('small','',form,'availability-count');
  const buttons=sh_se('div','',form,'availability-actions');
@@ -1289,6 +1308,7 @@ async function mountAvailabilityMessages(panel,copy){
 // Per-backdrop booking notes, independent of pricing and schedule.
 async function mountBookingNotes(panel,copy){
  const section=sh_se('details','',panel,'general-section booking-notes');
+ bookingUiDetails(section,'notes',false);
  sh_se('summary',copy('Nota Tempahan','Booking Notes'),section);
  sh_se('p',copy('Ubah nota pelanggan mengikut dekorasi.','Customize customer notes for each backdrop.'),section);
  const status=sh_se('p',copy('Memuatkan…','Loading…'),section,'general-status');status.setAttribute('role','status');
@@ -1302,7 +1322,8 @@ async function mountBookingNotes(panel,copy){
  for(const r of rows){const name=backdropNames[r.id]?.display_name||r.name||decoLabel(r.id);sh_se('option',name,deco).value=r.id;}
  const lang=sh_se('select','',sh_se('label',copy('Bahasa caption','Caption language'),form));
  for(const [k,label] of [['ms','Bahasa Melayu'],['en','English']])sh_se('option',label,lang).value=k;
- lang.value=adminLanguage==='en'?'en':'ms';
+ bookingUiSelect(lang,'notesLanguage',adminLanguage==='en'?'en':'ms');
+ bookingUiSelect(deco,'notesBackdrop',deco.value);
  function defaults(id,l){const r=rows.find(x=>x.id===id);const two=Number(r?.max_pax)>15;return l==='en'?{pax_note:'Additional charge of RM{extra_pax_price} per person after {included_pax} guests. {backdrop_name}: maximum {max_pax} guests.'+(two?' Two sessions required above 15 guests.':''),children_note:'Children under 5 years old are not included in the guest count.'}:{pax_note:'Caj tambahan RM{extra_pax_price} seorang selepas {included_pax} orang. {backdrop_name}: maksimum {max_pax} orang.'+(two?' Dua slot diperlukan melebihi 15 orang.':''),children_note:'Kanak-kanak di bawah umur 5 tahun tidak dikira dalam jumlah orang.'};}
  const draft={};for(const r of rows){draft[r.id]={};for(const l of ['ms','en']){const d=defaults(r.id,l);draft[r.id][l]={};for(const k of Object.keys(d))draft[r.id][l][k]=typeof saved[r.id]?.[l]?.[k]==='string'&&saved[r.id][l][k].trim()?saved[r.id][l][k]:d[k];}}
  const inputs={};const counts={};
