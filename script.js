@@ -135,8 +135,34 @@ async function loadBookingLanguage() {
         'footer p':'Every moment, a memory.', 'footer span':"© 2027 sa’two studio. All rights reserved."
     };
     for (const [selector,value] of Object.entries(copy)) { const el=document.querySelector(selector); if(el) el.textContent=value; }
-    const info=['20 MINUTES','Photography session duration','1–8 PEOPLE','Included in the base price','— SETTINGS','Exclusive Raya concepts'];
-    document.querySelectorAll('.session-info strong, .session-info span').forEach((el,i)=>{if(info[i])el.textContent=info[i];});
+
+}
+// Highlights use published settings only; either async response may arrive first.
+let publishedHighlights = {};
+let highlightMetrics = {session_minutes:'—',included_pax:'—',backdrop_count:'—'};
+function renderStudioHighlights() {
+    const root = document.querySelector('.session-info');
+    if (!root) return;
+    root.hidden = publishedHighlights.visible === false;
+    const en = bookingLanguage === 'en';
+    const defaults = en ? ['{session_minutes} MINUTES','Photography session duration','1–{included_pax} GUESTS','Included in the base price','{backdrop_count} BACKDROPS','Exclusive Raya concepts'] : ['{session_minutes} MINIT','Tempoh sesi fotografi','1–{included_pax} ORANG','Termasuk dalam harga asas','{backdrop_count} DEKORASI','Konsep Raya eksklusif'];
+    const saved = publishedHighlights[bookingLanguage] || {};
+    const keys = ['heading_1','description_1','heading_2','description_2','heading_3','description_3'];
+    root.querySelectorAll('strong, span').forEach((el,i) => {
+        const value = typeof saved[keys[i]] === 'string' ? saved[keys[i]] : defaults[i];
+        el.textContent = value.replace(/1[–-]\{included_pax\}/g, () => highlightMetrics.included_pax === '—' ? '—' : '1–' + highlightMetrics.included_pax.split('–')[0]).replace(/\{(session_minutes|included_pax|backdrop_count)\}/g, (_,key) => highlightMetrics[key]);
+    });
+}
+function updateHighlightMetrics(entries, configs) {
+    const active = entries.filter(([id,item]) => !item.coming_soon && configs[id]?.id === id);
+    const range = values => values.length && values.every(v => Number.isInteger(v) && v > 0) ? (Math.min(...values) === Math.max(...values) ? String(values[0]) : `${Math.min(...values)}–${Math.max(...values)}`) : '—';
+    const eligible = entries.filter(([,item]) => !item.coming_soon);
+    highlightMetrics = {
+        session_minutes: active.length === eligible.length ? range(active.map(([id])=>validBackdropTiming(configs[id]) ? configs[id].session_minutes : null)) : '—',
+        included_pax: active.length === eligible.length && active.length && active.every(([id])=>Number.isInteger(configs[id].included_pax) && configs[id].included_pax > 0) ? String(Math.min(...active.map(([id])=>configs[id].included_pax))) : '—',
+        backdrop_count: String(entries.length)
+    };
+    renderStudioHighlights();
 }
 function clearCachedPublishedColours() {
     const root = document.documentElement;
@@ -149,6 +175,8 @@ async function loadPublishedColours() {
     try {
         const { data, error } = await supabaseClient.rpc('satwo_get_published_appearance');
         if (error) throw error;
+        publishedHighlights = data?.studio_highlights || {};
+        renderStudioHighlights();
         applyPublishedContent(bookingLanguage === 'en' ? data?.content_en : data?.content);
         applyPublishedHeroImage(data?.hero_image);
         applyPublishedTypography(data?.typography);
@@ -386,8 +414,7 @@ async function loadPublishedCollections() {
         publicBookingNotes = notes;
         if (error || !data || typeof data !== 'object' || Array.isArray(data)) throw error || new Error('Invalid collections');
         const entries = Object.entries(data).filter(([id,item]) => /^[a-z0-9][a-z0-9_-]{0,63}$/.test(id) && item?.visible === true).sort((a,b)=>a[1].display_order-b[1].display_order || a[0].localeCompare(b[0]));
-        const count = document.getElementById('published-backdrop-count');
-        if (count) count.textContent = `${entries.length} ${en ? (entries.length === 1 ? 'SETTING' : 'SETTINGS') : 'DEKORASI'}`;
+        updateHighlightMetrics(entries, publicConfig);
         grid.replaceChildren();
         selectableBackdrops.clear();
         deco.replaceChildren(new Option(en ? 'Select a setting' : 'Pilih dekorasi', ''));
