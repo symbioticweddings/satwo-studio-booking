@@ -650,3 +650,6 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
   background-color: white;
   font: inherit;
 }
+
+/* Booking configuration: unchanged or saving */
+.booking-config .bc-operations>button:disabled{opacity:.45;cursor:not-allowed;pointer-events:none;}

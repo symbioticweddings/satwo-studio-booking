@@ -1062,6 +1062,22 @@ async function openBookingConfiguration(body,grid,language,copy){
 
   const save=sh_se('button',copy('Simpan konfigurasi','Save Configuration'),form);
   save.type='submit';
+  let savingConfig=false;
+  let configurationUnverified=false;
+  function readConfigFields(){
+   const config=Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.value||null]));
+   config.raya_pricing_days=Number(rayaDays.value);
+   if(config.booking_mode==='all_year')config.booking_start_date=config.booking_end_date=null;
+   return config;
+  }
+  let savedConfigSnapshot=JSON.stringify(readConfigFields());
+  function syncConfigSave(){
+   save.disabled=savingConfig||configurationUnverified||JSON.stringify(readConfigFields())===savedConfigSnapshot;
+   save.textContent=savingConfig?copy('Sedang menyimpan…','Saving…'):copy('Simpan konfigurasi','Save Configuration');
+  }
+  form.addEventListener('input',syncConfigSave);
+  form.addEventListener('change',syncConfigSave);
+  syncConfigSave();
 const dayOffSection=sh_se('details','',panel,'general-section day-off-section');
 const timingHint=sh_se('p',copy('Tempoh sesi dan buffer setiap dekorasi diurus dalam Pengurusan Dekorasi → Timing.','Session and buffer for each backdrop are managed in Backdrop Management → Timing.'),panel,'bc-timing-hint');
 bookingUiDetails(dayOffSection,'dayOffManagement',true);
@@ -1372,16 +1388,13 @@ void mountAvailabilityMessages(panel,copy);
 void mountBookingNotes(panel,copy);
   form.onsubmit=e=>{
    e.preventDefault();
-   if(!form.reportValidity())return;
-
-   run(async()=>{
-    const config={};
-
-    for(const [key,input] of Object.entries(fields)){
-     config[key]=input.value||null;
-    }
-
-    config.raya_pricing_days=Number(rayaDays.value);
+   if(busy||save.disabled||!form.reportValidity())return;
+   const config=readConfigFields();
+   savingConfig=true;
+   syncConfigSave();
+   const fieldStates=Object.values(fields).map(input=>[input,input.disabled]);
+   fieldStates.forEach(([input])=>input.disabled=true);
+   void run(async()=>{
     if(!Number.isInteger(config.raya_pricing_days)||config.raya_pricing_days<1||config.raya_pricing_days>7)return;
     config.session_minutes=defaultSession;
     config.buffer_minutes=defaultBuffer;
@@ -1413,9 +1426,16 @@ void mountBookingNotes(panel,copy);
       if(!current||current.session_minutes==null)throw Error('Invalid configuration');
       for(const [key,input] of Object.entries(fields)){const value=current[key]??'';input.value=input.type==='time'?String(value).slice(0,5):String(value);}
       defaultSession=Number(current.session_minutes);defaultBuffer=Number(current.buffer_minutes);syncMode();syncRaya();
+      savedConfigSnapshot=JSON.stringify(readConfigFields());
       status.textContent=message+' '+copy('Nilai sebenar dimuat semula. Tempoh sesi: ','Saved values restored. Session duration: ')+current.session_minutes+copy(' minit.',' minutes.');
-     }catch(readError){status.textContent=message+' '+copy('Tidak dapat mengesahkan nilai database. Sila refresh.','Could not verify saved values. Please refresh.');}
+     }catch(readError){configurationUnverified=true;status.textContent=message+' '+copy('Tidak dapat mengesahkan nilai database. Sila refresh.','Could not verify saved values. Please refresh.');}
     }
+   }).finally(()=>{
+    if(!panel.isConnected)return;
+    savingConfig=false;
+    fieldStates.forEach(([input,disabled])=>input.disabled=disabled);
+    syncMode();
+    syncConfigSave();
    });
   };
 
