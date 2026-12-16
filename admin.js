@@ -964,9 +964,12 @@ async function openBookingConfiguration(body,grid,language,copy){
 
   status.textContent=copy('Tempahan awam: ','Public booking: ')+(data.booking_enabled?copy('BUKA','OPEN'):copy('TUTUP','CLOSED'));
 
+  sh_se('h3',copy('Pengurusan Tempahan','Booking Management'),panel,'bc-group-title');
   void mountBookingControl(panel,copy,status);
+  sh_se('h3',copy('Operasi Studio','Studio Operations'),panel,'bc-group-title');
+  let defaultSession=Number(data.session_minutes),defaultBuffer=Number(data.buffer_minutes);
 
-  const form=sh_se('form','',panel,'general-form');
+  const form=sh_se('form','',panel,'general-form bc-operations');
   const fields={};
 
   function section(ms,en,key){
@@ -1021,31 +1024,13 @@ async function openBookingConfiguration(body,grid,language,copy){
   field(hours,'break_start','Rehat mula','Break start','time');
   field(hours,'break_end','Rehat tamat','Break end','time');
 
-  const duration=section('Sesi & Buffer','Session & Buffer','duration');
-  const session=field(duration,'session_minutes','Tempoh sesi (minit)','Session duration (minutes)','number');
-  const buffer=field(duration,'buffer_minutes','Buffer (minit)','Buffer duration (minutes)','number');
-
-  session.min=5;
-  session.max=480;
-  buffer.min=0;
-  buffer.max=120;
-  session.step=buffer.step=1;
-  session.required=buffer.required=true;
-
-  const interval=sh_se('p','',duration);
-  function updateInterval(){
-   interval.textContent=copy('Jumlah interval slot: ','Total slot interval: ')+(Number(session.value)+Number(buffer.value))+copy(' minit',' minutes');
-  }
-
-  session.oninput=buffer.oninput=updateInterval;
-  updateInterval();
-
   const raya=section('Konfigurasi Raya','Raya Configuration','raya');
   field(raya,'raya_first_date','Tarikh Raya pertama','First day of Raya','date').required=true;
 
   const save=sh_se('button',copy('Simpan konfigurasi','Save Configuration'),form);
   save.type='submit';
 const dayOffSection=sh_se('details','',panel,'general-section day-off-section');
+const timingHint=sh_se('p',copy('Tempoh sesi dan buffer setiap dekorasi diurus dalam Pengurusan Dekorasi → Timing.','Session and buffer for each backdrop are managed in Backdrop Management → Timing.'),panel,'bc-timing-hint');
 bookingUiDetails(dayOffSection,'dayOffManagement',true);
 sh_se('summary',copy('Pengurusan Hari Cuti','Day Off Management'),dayOffSection);
 
@@ -1347,6 +1332,7 @@ option.value=row.id;
 }
 
 void initDayOffs();
+sh_se('h3',copy('Pengalaman Pelanggan','Customer Experience'),panel,'bc-group-title');
 void mountAvailabilityMessages(panel,copy);
 void mountBookingNotes(panel,copy);
   form.onsubmit=e=>{
@@ -1360,8 +1346,8 @@ void mountBookingNotes(panel,copy);
      config[key]=input.value||null;
     }
 
-    config.session_minutes=Number(session.value);
-    config.buffer_minutes=Number(buffer.value);
+    config.session_minutes=defaultSession;
+    config.buffer_minutes=defaultBuffer;
 
     if(config.booking_mode==='all_year'){
      config.booking_start_date=null;
@@ -1369,6 +1355,10 @@ void mountBookingNotes(panel,copy);
     }
 
     try{
+     const latest=await frameRpc('satwo_get_booking_configuration');
+     if(latest?.session_minutes==null||latest?.buffer_minutes==null)throw Error('Invalid default timing');
+     config.session_minutes=Number(latest.session_minutes);
+     config.buffer_minutes=Number(latest.buffer_minutes);
      await frameRpc('satwo_save_booking_configuration',{p_config:config});
      if(!panel.isConnected)return;
      panel.remove();
@@ -1383,7 +1373,7 @@ void mountBookingNotes(panel,copy);
       if(!panel.isConnected)return;
       if(!current||current.session_minutes==null)throw Error('Invalid configuration');
       for(const [key,input] of Object.entries(fields)){const value=current[key]??'';input.value=input.type==='time'?String(value).slice(0,5):String(value);}
-      syncMode();updateInterval();
+      defaultSession=Number(current.session_minutes);defaultBuffer=Number(current.buffer_minutes);syncMode();
       status.textContent=message+' '+copy('Nilai sebenar dimuat semula. Tempoh sesi: ','Saved values restored. Session duration: ')+current.session_minutes+copy(' minit.',' minutes.');
      }catch(readError){status.textContent=message+' '+copy('Tidak dapat mengesahkan nilai database. Sila refresh.','Could not verify saved values. Please refresh.');}
     }

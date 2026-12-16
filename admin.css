@@ -598,3 +598,16 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
 .booking-config .booking-control button.bc-refresh{min-width:72px;padding:5px 10px;font-size:11px;border-radius:6px}
 @media(max-width:480px){.booking-config .booking-control .bc-row{gap:8px}.booking-config .booking-control .bc-switch-group{gap:5px}.booking-config .booking-control .bc-switch-label{min-width:42px;font-size:10px}.booking-config .booking-control .bc-card{padding:9px 6px}}
 @media(prefers-reduced-motion:reduce){.booking-config .booking-control button.bc-toggle::after{transition:none}}
+
+/* Grouped booking configuration, scoped to this settings page. */
+.booking-config .bc-group-title{font:600 12px/1.5 inherit;font-family:inherit;font-size:12px;font-weight:600;letter-spacing:.055em;text-transform:uppercase;color:#686d52;margin:20px 0 8px}
+.booking-config .bc-operations{grid-template-columns:minmax(0,1fr);gap:0;border:1px solid #deded4;border-radius:9px;padding:0 14px 12px;background:#faf9f5}
+.booking-config .bc-operations>.general-section{border:0;border-bottom:1px solid #deded4;border-radius:0;background:transparent;padding:12px 2px;margin:0;display:block}
+.booking-config .bc-operations>.general-section>summary{margin:0;font-size:14px}
+.booking-config .bc-operations>.general-section[open]>summary{margin-bottom:12px}
+.booking-config .bc-operations>.general-section .general-fields{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
+.booking-config .bc-operations>button{margin-top:12px;min-width:0}
+.booking-config .day-off-section{margin-top:8px}
+.booking-config .bc-timing-hint{font-size:12px;color:#686d52;margin:8px 2px 0}
+.booking-config .availability-messages,.booking-config .booking-notes{margin-top:8px}
+@media(max-width:650px){.booking-config .bc-operations>.general-section .general-fields{grid-template-columns:minmax(0,1fr)}}
