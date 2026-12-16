@@ -489,6 +489,8 @@ if (new URLSearchParams(location.search).get("private-test") === "1") {
 
 async function privateAvailability(decoValue, dateValue) {
     try {
+        const fresh = await fetchQuote();
+        if (approvedKey !== quoteKey() || !priceQuote || JSON.stringify(fresh)!==JSON.stringify(priceQuote)) { priceKey=""; calculatePrice(); agreeTerms.checked=false; checkoutMessage.textContent=bookingLanguage==="en"?"Price changed. Return to booking and review again.":"Harga berubah. Kembali ke tempahan dan semak semula."; return; }
         const response = await fetch(SUPABASE_URL + "/functions/v1/customer-create-booking", {
             method: "POST",
             headers: {"Content-Type": "application/json", apikey: SUPABASE_KEY, "x-private-test-key": privateTestKey},
@@ -626,6 +628,28 @@ const totalPrice = document.getElementById("total-price");
 date.disabled = true;
 date.value = "";
 
+function buildRayaDates(config) {
+    const first = config.raya_first_date;
+    const days = config.raya_pricing_days;
+    if (typeof first !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(first) ||
+        !Number.isInteger(days) || days < 1 || days > 7) {
+        throw new Error("Invalid Raya pricing configuration");
+    }
+    const start = new Date(first + "T00:00:00Z");
+    if (!Number.isFinite(start.getTime()) || start.toISOString().slice(0, 10) !== first) {
+        throw new Error("Invalid Raya first date");
+    }
+    const dates = Array.from({length: days}, (_, i) => {
+        const day = new Date(start.getTime());
+        day.setUTCDate(day.getUTCDate() + i);
+        return day.toISOString().slice(0, 10);
+    });
+    if (dates[dates.length - 1] !== config.raya_pricing_end_date) {
+        throw new Error("Inconsistent Raya pricing end date");
+    }
+    return dates;
+}
+
 async function loadPublicBookingConfiguration() {
     try {
         const { data, error } = await supabaseClient.rpc(
@@ -667,10 +691,7 @@ async function loadPublicBookingConfiguration() {
             throw new Error("Invalid booking mode");
         }
 
-        settings.rayaDates = [
-            data.raya_first_date,
-            data.raya_second_date
-        ].filter(Boolean);
+        settings.rayaDates = buildRayaDates(data);
 
         settings.sessionDuration = Number(data.session_minutes);
         settings.slotInterval =
@@ -718,7 +739,7 @@ function generateExtraTimeSlots() {
     // Jangan benarkan masa yang sama dengan Slot 1
     const minutes = value => { const [h,m] = value.split(':').map(Number); return h*60+m; };
     const timing = selectedTiming();
-    if (!timing || slot.disabled || Math.abs(minutes(slotTime)-minutes(selectedTime)) < timing.slot_interval) return;
+    if (!timing || slot.disabled || Math.abs(minutes(slotTime)-minutes(selectedTime)) !== timing.slot_interval) return;
 
     const button = document.createElement("button");
 
@@ -743,6 +764,7 @@ function generateExtraTimeSlots() {
 
     extraTimeSlots.appendChild(button);
   });
+  if (!extraTimeSlots.children.length) extraTimeSlots.textContent = bookingLanguage === "en" ? "No adjacent session available." : "Tiada slot bersebelahan tersedia.";
 }
 // Format currency
 
@@ -897,46 +919,42 @@ timeSlots.appendChild(grid);
 
 // Calculate booking price
 
+let priceQuote = null, priceKey = '', priceSeq = 0;
+function quoteKey() { return JSON.stringify([deco.value,date.value,time.value,pax.value,hasExtraSlot,extraSlotTime]); }
+function quoteEligible() {
+    const n = Number(pax.value), timing = selectedTiming();
+    const minutes = t => { const [h,m] = t.split(':').map(Number); return h*60+m; };
+    return !date.disabled && date.value && date.checkValidity() && time.value && timing && Number.isInteger(n) && n > 0 && n <= (selectableBackdrops.get(deco.value)?.max ?? 0) && (hasExtraSlot ? !!extraSlotTime && Math.abs(minutes(time.value)-minutes(extraSlotTime)) === timing.slot_interval : n <= 15);
+}
+function validMoney(v) { return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) && Number(v)>=0; }
+async function fetchQuote() {
+    if (!quoteEligible()) throw Error('Invalid selection');
+    const args = {p_deco:deco.value.toLowerCase(),p_date:date.value,p_pax:Number(pax.value)};
+    const two = hasExtraSlot;
+    const requests = [supabaseClient.rpc('calculate_slot_price',args)];
+    if(two) requests.push(supabaseClient.rpc('calculate_slot_price',{...args,p_pax:1}));
+    const rows = await Promise.all(requests);
+    for(const r of rows) if(r.error || !r.data || !['base_price','extra_charge','total_amount','deposit_amount'].every(k=>validMoney(r.data[k]))) throw Error('Invalid price');
+    const a=rows[0].data, b=rows[1]?.data;
+    const total=Number(a.total_amount)+(b?Number(b.total_amount):0);
+    const deposit=Number(a.deposit_amount)+(b?Math.min(Number(a.deposit_amount),Number(b.total_amount)):0);
+    const extra=Number(a.extra_charge), base=total-extra;
+    if(deposit>total || base<0) throw Error('Invalid totals');
+    return {total,deposit,balance:total-deposit,extra,base};
+}
 function calculatePrice() {
-
-    const guestCount = Number(pax.value);
-
-    const isRaya =
-        settings.rayaDates.includes(date.value);
-
-    const sessionPrice = isRaya
-        ? settings.rayaPrice
-        : settings.normalPrice;
-
-    const additionalGuests = Math.max(
-        0,
-        guestCount - settings.includedPax
-    );
-
-    const additionalPrice =
-        additionalGuests * settings.extraPaxPrice;
-
-    const slotCount = hasExtraSlot && extraSlotTime ? 2 : 1;
-    document.getElementById("summary-slot-count").textContent =
-    (time.value ? slotCount : 0) + (bookingLanguage === "en" ? " sessions" : " slot");
-
-const totalSessionPrice = sessionPrice * slotCount;
-
-const total = totalSessionPrice + additionalPrice;
-
-
-    extraPrice.textContent =
-        formatMoney(additionalPrice);
-
-    totalPrice.textContent =
-        formatMoney(total);
-
-    summaryPax.textContent =
-    guestCount + (bookingLanguage === "en" ? (guestCount === 1 ? " guest" : " guests") : " orang");
-
-basePrice.textContent =
-    formatMoney(totalSessionPrice) +
-    " (" + slotCount + (bookingLanguage === "en" ? (slotCount === 1 ? " session)" : " sessions)") : " slot)");
+    const n=Number(pax.value), count=hasExtraSlot&&extraSlotTime?2:1;
+    document.getElementById('summary-slot-count').textContent=(time.value?count:0)+(bookingLanguage==='en'?' sessions':' slot');
+    summaryPax.textContent=n+(bookingLanguage==='en'?' guests':' orang');
+    const key=quoteKey();
+    if(key!==priceKey){
+        priceKey=key; priceQuote=null; const seq=++priceSeq;
+        if(quoteEligible()) void fetchQuote().then(q=>{if(seq!==priceSeq||key!==quoteKey())return;priceQuote=q;calculatePrice();updateContinueButton();refreshPaymentOnBookingChange();}).catch(()=>{if(seq!==priceSeq)return;priceKey='';totalPrice.textContent=bookingLanguage==='en'?'Price unavailable. Reselect session.':'Harga tidak tersedia. Pilih semula slot.';updateContinueButton();});
+    }
+    const q=priceQuote;
+    basePrice.textContent=q?formatMoney(q.base)+' ('+count+' slot)':'—';
+    extraPrice.textContent=q?formatMoney(q.extra):'—';
+    totalPrice.textContent=q?formatMoney(q.total):'—';
 }
 
 // Update booking summary
@@ -1107,6 +1125,7 @@ function updateContinueButton() {
 
     const ready =
         !!privateTestKey &&
+        quoteEligible() && !!priceQuote && priceKey === quoteKey() &&
         selectableBackdrops.has(deco.value) &&
         !!deco.value &&
         !!date.value &&
@@ -1204,24 +1223,21 @@ function updatePaymentSummary() {
     const slotCount =
         hasExtraSlot && extraSlotTime ? 2 : 1;
 
-    const bookingTotal = Number(
-        totalPrice.textContent.replace(/[^0-9.]/g, "")
-    );
-
-    const deposit = Math.min(bookingTotal, slotCount * Number(selectableBackdrops.get(deco.value)?.config?.deposit_amount ?? 50));
-    const balance = bookingTotal - deposit;
+    const bookingTotal = priceQuote?.total;
+    const deposit = priceQuote?.deposit;
+    const balance = priceQuote?.balance;
 
     document.getElementById("payment-slots")
         .textContent = slotCount + (bookingLanguage === "en" ? (slotCount === 1 ? " session" : " sessions") : " sesi");
 
     document.getElementById("payment-total")
-        .textContent = formatMoney(bookingTotal);
+        .textContent = (bookingTotal == null ? "—" : formatMoney(bookingTotal));
 
     document.getElementById("payment-deposit")
-        .textContent = formatMoney(deposit);
+        .textContent = (deposit == null ? "—" : formatMoney(deposit));
 
     document.getElementById("payment-balance")
-        .textContent = formatMoney(balance);
+        .textContent = (balance == null ? "—" : formatMoney(balance));
 }
 
 paymentBtn.addEventListener("click", () => {
@@ -1385,6 +1401,8 @@ payDepositBtn.addEventListener("click", async () => {
     validateCustomerForm(); updateContinueButton();
     if (voucherInput.value.trim() && voucherApproved !== voucherSignature()) { updateDepositButton(); return; }
     if (submitting || !publishedTerms || !securityToken || !agreeTerms.checked || paymentBtn.disabled || continueBookingBtn.disabled) return;
+    const approvedAmounts = ["payment-total","payment-deposit","payment-balance"].map(id=>document.getElementById(id).textContent);
+    const approvedKey = quoteKey();
     const slots = [time.value, ...(hasExtraSlot ? [extraSlotTime] : [])].map(t => ({deco:deco.value.toLowerCase(),booking_date:date.value,slot_time:t,pax:Number(pax.value)}));
     const payload = {customer_name:nameInput.value.trim(),phone:phoneInput.value,email:emailInput.value.trim(),notes:document.getElementById("customer-note").value,voucher_code:document.getElementById("voucher-code").value.trim().toUpperCase(),terms_accepted:true,terms_version:publishedTerms.version,terms_language:publishedTerms.language,slots};
     const serialized = JSON.stringify(payload);
@@ -1402,6 +1420,7 @@ payDepositBtn.addEventListener("click", async () => {
             return;
         }
         if (!response.ok || result.success !== true) {checkoutMessage.textContent = ((bookingLanguage === "en" ? tr("Tempahan tidak dapat diproses.") : result.message || tr("Tempahan tidak dapat diproses."))) + (result.retry_same_request ? tr(" Cuba semula tanpa mengubah maklumat.") : ""); return;}
+        if (![result.total_amount,result.deposit_amount,result.balance_after_deposit].every((v,i)=>validMoney(v)&&formatMoney(Number(v))===approvedAmounts[i])) { checkoutMessage.textContent=bookingLanguage==="en"?"Booking price differs. Do not pay. Contact studio.":"Harga tempahan berbeza. Jangan bayar. Hubungi studio."; return; }
         const checkout = new URL(result.checkout_url);
         if (checkout.protocol !== "https:" || checkout.hostname !== "gate.chip-in.asia" || checkout.port || checkout.username || checkout.password) throw new Error("Invalid checkout");
         for (const [id,amount] of [["payment-total",result.total_amount],["payment-deposit",result.deposit_amount],["payment-balance",result.balance_after_deposit]]) {
