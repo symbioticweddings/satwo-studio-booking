@@ -1407,7 +1407,9 @@ async function mountBookingControl(panel,copy,pageStatus){
  const content=sh_se('div','',section,'bc-content');
  let busy=false;
  function toggle(parent,label,enabled,disabled,action){
-  const button=sh_se('button',enabled?copy('BUKA','OPEN'):copy('TUTUP','CLOSED'),parent,'bc-toggle');
+  const controls=sh_se('div','',parent,'bc-switch-group');
+  const status=sh_se('span',enabled?copy('BUKA','OPEN'):copy('TUTUP','CLOSED'),controls,'bc-switch-label');status.setAttribute('aria-hidden','true');
+  const button=sh_se('button','',controls,'bc-toggle');
   button.type='button';button.setAttribute('role','switch');button.setAttribute('aria-label',label);button.setAttribute('aria-checked',String(enabled));button.disabled=disabled;
   button.onclick=()=>void action();
  }
@@ -1415,7 +1417,7 @@ async function mountBookingControl(panel,copy,pageStatus){
   if(data?.success!==true||!data.global||!Array.isArray(data.backdrops))throw Error('Invalid booking control response');
   const g=data.global;content.replaceChildren();
   pageStatus.textContent=copy('Tempahan awam: ','Public booking: ')+(g.booking_enabled?copy('BUKA','OPEN'):copy('TUTUP','CLOSED'));
-  const global=sh_se('div','',content,'bc-card');const row=sh_se('div','',global,'bc-row');
+  const global=sh_se('div','',content,'bc-card bc-global');const row=sh_se('div','',global,'bc-row');
   sh_se('strong',copy('Tempahan awam','Public Booking'),row);
   toggle(row,copy('Tempahan awam','Public Booking'),g.booking_enabled,g.booking_enabled?g.active_reservations>0:g.eligible_backdrops===0,()=>change('satwo_set_global_booking_enabled',{p_enabled:!g.booking_enabled},copy('tempahan awam','public booking')));
   sh_se('p',copy('Reservasi aktif: ','Active reservations: ')+g.active_reservations+' · '+copy('Dekorasi layak dan aktif: ','Eligible enabled backdrops: ')+g.eligible_backdrops,global,'bc-meta');
@@ -1423,12 +1425,12 @@ async function mountBookingControl(panel,copy,pageStatus){
   if(!g.booking_enabled&&!g.eligible_backdrops)sh_se('small',copy('Aktifkan sekurang-kurangnya satu dekorasi yang layak dahulu.','Enable at least one eligible backdrop first.'),global);
   sh_se('h3',copy('Kawalan setiap dekorasi','Individual Backdrop Control'),content);
   for(const b of data.backdrops){
-   const card=sh_se('div','',content,'bc-card');const line=sh_se('div','',card,'bc-row');sh_se('strong',b.name,line);
+   const card=sh_se('div','',content,'bc-card bc-backdrop');const line=sh_se('div','',card,'bc-row');const info=sh_se('div','',line,'bc-info');sh_se('strong',b.name,info);
    const last=g.booking_enabled&&b.eligible_to_enable&&b.booking_enabled&&g.eligible_backdrops===1;
    toggle(line,b.name,b.booking_enabled,b.booking_enabled?(b.active_reservations>0||last):!b.eligible_to_enable,()=>change('satwo_set_backdrop_booking_enabled',{p_deco:b.id,p_enabled:!b.booking_enabled},b.name));
-   sh_se('p',`${b.session_minutes??'–'} / ${b.buffer_minutes??'–'} `+copy('minit sesi / buffer','minutes session / buffer')+' · '+copy('Reservasi: ','Reservations: ')+b.active_reservations,card,'bc-meta');
-   sh_se('small',b.permanently_locked?copy('Masa dikunci kekal','Timing permanently locked'):b.timing_locked?copy('Masa dikunci','Timing locked'):copy('Masa belum dikunci','Timing unlocked'),card);
-   sh_se('small',b.publicly_bookable?copy('Layak menerima tempahan awam','Eligible for public bookings'):copy('Tidak menerima tempahan awam','Not accepting public bookings'),card);
+   sh_se('p',`${b.session_minutes??'–'} / ${b.buffer_minutes??'–'} `+copy('minit sesi / buffer','minutes session / buffer')+' · '+copy('Reservasi: ','Reservations: ')+b.active_reservations,info,'bc-meta');
+   sh_se('small',b.permanently_locked?copy('Masa dikunci kekal','Timing permanently locked'):b.timing_locked?copy('Masa dikunci','Timing locked'):copy('Masa belum dikunci','Timing unlocked'),info);
+   if(b.booking_enabled&&!b.publicly_bookable)sh_se('small',copy('Belum menerima tempahan awam','Not accepting public bookings'),info);
    if(!b.visible||b.coming_soon)sh_se('small',copy('Semak visibility dan Coming Soon dalam Backdrop Management.','Check visibility and Coming Soon in Backdrop Management.'),card);
    if(last)sh_se('small',copy('Tutup tempahan awam atau aktifkan dekorasi lain dahulu.','Close public booking or enable another backdrop first.'),card);
    if(b.active_reservations>0)sh_se('small',copy('Reservasi aktif dilindungi.','Active reservations protected.'),card);
