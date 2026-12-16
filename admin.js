@@ -665,13 +665,13 @@ async function openAppearance(body,grid,language,copy){
  editor.insertBefore(colourSection,colourHeading);
  while(colourSection.nextElementSibling && colourSection.nextElementSibling!==typeSection){colourSection.append(colourSection.nextElementSibling);}
  editor.classList.add('appearance-accordion-editor');
- for(const [section,initialOpen] of [[colourSection,true],[typeSection,false],[contentSection,false],[imageSection,false],[highlightSection,false]]){
+ for(const [section,initialOpen,stateKey] of [[colourSection,true,'colours'],[typeSection,false,'typography'],[contentSection,false,'content'],[imageSection,false,'images'],[highlightSection,false,'highlights']]){
    const heading=section.querySelector(':scope > h3');
    const details=sh_se('details','',editor,'appearance-accordion');
    editor.insertBefore(details,section);
    const summary=sh_se('summary','',details);summary.textContent=heading.textContent;
    heading.remove();details.append(section);section.classList.add('appearance-accordion-body');
-   if(section===highlightSection)bookingUiDetails(details,'appearance.highlights.open',initialOpen);else details.open=initialOpen;
+   bookingUiDetails(details,'appearance.'+stateKey+'.open',initialOpen);
  }
  reset.onclick=()=>{delete working.colors;render();};
  async function action(fn){busy=true;render();status.textContent=copy('Memproses…','Working…');try{await fn();status.textContent=copy('Berjaya.','Success.');}catch(e){status.textContent=e.message;state.textContent=e.message;alert(copy('Operasi gagal: ','Operation failed: ')+e.message);}finally{busy=false;render();}}
