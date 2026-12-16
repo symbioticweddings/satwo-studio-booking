@@ -620,3 +620,33 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
 .booking-config .raya-rates h4{margin:0;font-size:13px}
 .booking-config .raya-rates small,.booking-config .raya-preview small{font-size:12px;line-height:1.5}
 .booking-config .raya-rates table{width:100%;min-width:0;font-size:12px}
+
+/* 29G: align operation configuration fields only. */
+.booking-config .bc-operations > .general-section .general-fields {
+  align-items: start;
+  gap: 12px;
+}
+.booking-config .bc-operations > .general-section .general-fields > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.5;
+}
+.booking-config .bc-operations > .general-section .general-fields > label > :is(input, select) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #ccc9bc;
+  border-radius: 7px;
+  background-color: white;
+  font: inherit;
+}
