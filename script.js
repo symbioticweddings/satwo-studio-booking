@@ -489,8 +489,6 @@ if (new URLSearchParams(location.search).get("private-test") === "1") {
 
 async function privateAvailability(decoValue, dateValue) {
     try {
-        const fresh = await fetchQuote();
-        if (approvedKey !== quoteKey() || !priceQuote || JSON.stringify(fresh)!==JSON.stringify(priceQuote)) { priceKey=""; calculatePrice(); agreeTerms.checked=false; checkoutMessage.textContent=bookingLanguage==="en"?"Price changed. Return to booking and review again.":"Harga berubah. Kembali ke tempahan dan semak semula."; return; }
         const response = await fetch(SUPABASE_URL + "/functions/v1/customer-create-booking", {
             method: "POST",
             headers: {"Content-Type": "application/json", apikey: SUPABASE_KEY, "x-private-test-key": privateTestKey},
@@ -1410,6 +1408,8 @@ payDepositBtn.addEventListener("click", async () => {
     submitting = true; updateDepositButton(); backToCustomerBtn.disabled = true;
     checkoutMessage.textContent = tr("Sedang menyediakan pembayaran. Jangan tutup halaman.");
     try {
+        const fresh = await fetchQuote();
+        if (approvedKey !== quoteKey() || !priceQuote || JSON.stringify(fresh)!==JSON.stringify(priceQuote)) { priceKey=""; calculatePrice(); agreeTerms.checked=false; checkoutMessage.textContent=bookingLanguage==="en"?"Price changed. Return to booking and review again.":"Harga berubah. Kembali ke tempahan dan semak semula."; return; }
         const response = await fetch(SUPABASE_URL + "/functions/v1/customer-create-booking", {method:"POST",headers:{"Content-Type":"application/json",apikey:SUPABASE_KEY,...(privateTestKey ? {"x-private-test-key":privateTestKey} : {})},body:JSON.stringify({...payload,idempotency_key:requestKey,turnstile_token:securityToken}),signal:AbortSignal.timeout(45000)});
         const result = await response.json();
         if (result.code === 'TERMS_VERSION_CHANGED' || result.code === 'TERMS_REQUIRED') {
