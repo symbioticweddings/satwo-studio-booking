@@ -964,6 +964,8 @@ async function openBookingConfiguration(body,grid,language,copy){
 
   status.textContent=copy('Tempahan awam: ','Public booking: ')+(data.booking_enabled?copy('BUKA','OPEN'):copy('TUTUP','CLOSED'));
 
+  void mountBookingControl(panel,copy,status);
+
   const form=sh_se('form','',panel,'general-form');
   const fields={};
 
@@ -1391,6 +1393,63 @@ void mountBookingNotes(panel,copy);
  }catch(err){
   status.textContent=err.message;
  }
+}
+
+// Booking Control: independent owner-only RPCs; never save through the configuration form.
+async function mountBookingControl(panel,copy,pageStatus){
+ const section=sh_se('details','',panel,'general-section booking-control');
+ bookingUiDetails(section,'bookingControl',true);
+ sh_se('summary',copy('Kawalan Tempahan','Booking Control'),section);
+ const head=sh_se('div','',section,'bc-head');
+ sh_se('p',copy('Perubahan suis disimpan serta-merta selepas pengesahan.','Switch changes are saved immediately after confirmation.'),head);
+ const refresh=sh_se('button',copy('Muat semula','Refresh'),head,'bc-refresh');refresh.type='button';
+ const message=sh_se('p','',section,'general-status');message.setAttribute('role','status');
+ const content=sh_se('div','',section,'bc-content');
+ let busy=false;
+ function toggle(parent,label,enabled,disabled,action){
+  const button=sh_se('button',enabled?copy('BUKA','OPEN'):copy('TUTUP','CLOSED'),parent,'bc-toggle');
+  button.type='button';button.setAttribute('role','switch');button.setAttribute('aria-label',label);button.setAttribute('aria-checked',String(enabled));button.disabled=disabled;
+  button.onclick=()=>void action();
+ }
+ function render(data){
+  if(data?.success!==true||!data.global||!Array.isArray(data.backdrops))throw Error('Invalid booking control response');
+  const g=data.global;content.replaceChildren();
+  pageStatus.textContent=copy('Tempahan awam: ','Public booking: ')+(g.booking_enabled?copy('BUKA','OPEN'):copy('TUTUP','CLOSED'));
+  const global=sh_se('div','',content,'bc-card');const row=sh_se('div','',global,'bc-row');
+  sh_se('strong',copy('Tempahan awam','Public Booking'),row);
+  toggle(row,copy('Tempahan awam','Public Booking'),g.booking_enabled,g.booking_enabled?g.active_reservations>0:g.eligible_backdrops===0,()=>change('satwo_set_global_booking_enabled',{p_enabled:!g.booking_enabled},copy('tempahan awam','public booking')));
+  sh_se('p',copy('Reservasi aktif: ','Active reservations: ')+g.active_reservations+' · '+copy('Dekorasi layak dan aktif: ','Eligible enabled backdrops: ')+g.eligible_backdrops,global,'bc-meta');
+  if(g.booking_enabled&&g.active_reservations>0)sh_se('small',copy('Tunggu reservasi aktif tamat sebelum menutup tempahan.','Wait for active reservations to finish before closing booking.'),global);
+  if(!g.booking_enabled&&!g.eligible_backdrops)sh_se('small',copy('Aktifkan sekurang-kurangnya satu dekorasi yang layak dahulu.','Enable at least one eligible backdrop first.'),global);
+  sh_se('h3',copy('Kawalan setiap dekorasi','Individual Backdrop Control'),content);
+  for(const b of data.backdrops){
+   const card=sh_se('div','',content,'bc-card');const line=sh_se('div','',card,'bc-row');sh_se('strong',b.name,line);
+   const last=g.booking_enabled&&b.eligible_to_enable&&b.booking_enabled&&g.eligible_backdrops===1;
+   toggle(line,b.name,b.booking_enabled,b.booking_enabled?(b.active_reservations>0||last):!b.eligible_to_enable,()=>change('satwo_set_backdrop_booking_enabled',{p_deco:b.id,p_enabled:!b.booking_enabled},b.name));
+   sh_se('p',`${b.session_minutes??'–'} / ${b.buffer_minutes??'–'} `+copy('minit sesi / buffer','minutes session / buffer')+' · '+copy('Reservasi: ','Reservations: ')+b.active_reservations,card,'bc-meta');
+   sh_se('small',b.permanently_locked?copy('Masa dikunci kekal','Timing permanently locked'):b.timing_locked?copy('Masa dikunci','Timing locked'):copy('Masa belum dikunci','Timing unlocked'),card);
+   sh_se('small',b.publicly_bookable?copy('Layak menerima tempahan awam','Eligible for public bookings'):copy('Tidak menerima tempahan awam','Not accepting public bookings'),card);
+   if(!b.visible||b.coming_soon)sh_se('small',copy('Semak visibility dan Coming Soon dalam Backdrop Management.','Check visibility and Coming Soon in Backdrop Management.'),card);
+   if(last)sh_se('small',copy('Tutup tempahan awam atau aktifkan dekorasi lain dahulu.','Close public booking or enable another backdrop first.'),card);
+   if(b.active_reservations>0)sh_se('small',copy('Reservasi aktif dilindungi.','Active reservations protected.'),card);
+  }
+ }
+ async function load(action,args){
+  if(busy||!panel.isConnected)return;busy=true;refresh.disabled=true;content.replaceChildren();message.textContent=copy('Memuatkan…','Loading…');
+  let failure='';
+  try{
+   if(action){try{await frameRpc(action,args);}catch(err){failure=err.message;}}
+   const data=await frameRpc('satwo_get_booking_control');if(!panel.isConnected)return;render(data);
+   message.textContent=failure?copy('Perubahan gagal: ','Change failed: ')+failure:action?copy('Status terkini dimuat semula.','Current status refreshed.'):'';
+  }catch(err){if(panel.isConnected){content.replaceChildren();message.textContent=(failure?failure+' · ':'')+copy('Status tidak dapat disahkan. Muat semula: ','Status could not be verified. Refresh: ')+err.message;pageStatus.textContent=copy('Status tempahan belum disahkan.','Booking status unverified.');}}
+  finally{busy=false;refresh.disabled=false;}
+ }
+ function change(action,args,label){
+  if(busy)return;
+  if(!confirm((args.p_enabled?copy('Buka ','Open '):copy('Tutup ','Close '))+label+'?'))return;
+  return load(action,args);
+ }
+ refresh.onclick=()=>void load();await load();
 }
 
 // Availability captions: separate save from booking configuration.
