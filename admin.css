@@ -611,3 +611,12 @@ body.dashboard{display:block;padding:0;background:#f0eee5}.dashboard main{width:
 .booking-config .bc-timing-hint{font-size:12px;color:#686d52;margin:8px 2px 0}
 .booking-config .availability-messages,.booking-config .booking-notes{margin-top:8px}
 @media(max-width:650px){.booking-config .bc-operations>.general-section .general-fields{grid-template-columns:minmax(0,1fr)}}
+
+/* Dynamic Raya configuration */
+.booking-config .raya-preview,.booking-config .raya-rates{grid-column:1/-1;min-width:0;display:grid;gap:8px;padding:12px;border:1px solid #deded4;border-radius:8px;background:#f0f1e8;color:#414632}
+.booking-config .raya-preview>strong{font-size:15px;overflow-wrap:anywhere}
+.booking-config .raya-preview-row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;border-top:1px solid #deded4;padding-top:6px}
+.booking-config .raya-rates{background:transparent;color:inherit}
+.booking-config .raya-rates h4{margin:0;font-size:13px}
+.booking-config .raya-rates small,.booking-config .raya-preview small{font-size:12px;line-height:1.5}
+.booking-config .raya-rates table{width:100%;min-width:0;font-size:12px}
