@@ -12,6 +12,25 @@ const supabaseClient = window.supabase.createClient(
 // Published website appearance; never read or apply admin drafts.
 let bookingLanguage = 'ms';
 let publishedTerms = null;
+// Reserve-copy comes only from the published appearance RPC, never admin drafts.
+const reservationPopupDefaults = {
+    ms: {heading: "Sahkan pilihan sesi", description: "Slot yang dipilih akan disimpan sementara selama 15 minit. Masa bermula selepas slot disahkan. Selesaikan maklumat dan bayaran deposit dalam tempoh ini."},
+    en: {heading: "Confirm your session selection", description: "Your selected sessions will be held for 15 minutes once confirmed. Complete your details and deposit payment within this time."}
+};
+let publishedReservationCopy = {};
+function readReservationCopy(content){
+    const out={};
+    if (!content || typeof content!=="object" || Array.isArray(content)) return out;
+    for (const [key,limit] of [["heading",200],["description",1000]]){
+        const name="reservation_popup_"+key;
+        const value=Object.hasOwn(content,name)?content[name]:null;
+        if(typeof value==="string" && value.trim() && value.length<=limit)out[key]=value.trim();
+    }
+    return out;
+}
+function reservationPopupText(){
+    return {...reservationPopupDefaults[bookingLanguage==="en"?"en":"ms"],...publishedReservationCopy};
+}
 const bookingCopy = {
   "Pilihan dekorasi": "Select a setting",
   "Pilih dekorasi": "Select a setting",
@@ -220,6 +239,7 @@ function applyPublishedHeroImage(settings) {
     hero.classList.add('has-published-hero-image');
 }
 function applyPublishedContent(content) {
+    publishedReservationCopy=readReservationCopy(content);
     if (!content || typeof content !== 'object' || Array.isArray(content)) return;
     const selectors = {
         header_name: '.header .logo', header_button: '.header .nav-button',
@@ -1812,8 +1832,9 @@ function openReservationConfirmation(){
     const selection=chosenSelection();
     if(!SatwoReservation.validSelection(selection))return;
     confirmationDraft={selection,key:quoteKey(),total:priceQuote.total};
-    document.getElementById("reservation-confirm-title").textContent=holdText("Sahkan pilihan sesi","Confirm your session selection");
-    document.getElementById("reservation-confirm-copy").textContent=holdText("Slot yang dipilih akan disimpan sementara selama 15 minit. Masa bermula selepas slot disahkan. Selesaikan maklumat dan bayaran deposit dalam tempoh ini.","Your selected sessions will be held for 15 minutes once confirmed. Complete your details and deposit payment within this time.");
+    const popupCopy=reservationPopupText();
+    document.getElementById("reservation-confirm-title").textContent=popupCopy.heading;
+    document.getElementById("reservation-confirm-copy").textContent=popupCopy.description;
     document.getElementById("reservation-confirm-setting").textContent=selectableBackdrops.get(deco.value).name+" · "+formatDate(date.value);
     const items=[selection.primary,...(selection.extra?[selection.extra]:[])];
     const times=items.map(slot=>{const [h,m]=slot.slot_time.split(":").map(Number);const start=h*60+m;return formatTime(start)+" – "+formatTime(start+selectedTiming().session_minutes);});

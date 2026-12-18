@@ -1363,3 +1363,6 @@ body:has(#reservation-panel:not([hidden])){padding-bottom:115px}
 .reservation-confirm-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:10px}
 .reservation-confirm-actions button{margin:0;padding:13px 8px;min-height:48px;width:100%;font-size:.88rem;line-height:1.3;text-align:center;white-space:normal}
 @media(max-width:420px){.reservation-confirm-dialog{padding:21px}.reservation-confirm-actions{grid-template-columns:1fr}.reservation-confirm-actions #reservation-confirm-no{order:2}}
+
+/* Published popup copy is plain text, with optional line breaks. */
+#reservation-confirm-title,#reservation-confirm-copy{white-space:pre-wrap;overflow-wrap:anywhere}
