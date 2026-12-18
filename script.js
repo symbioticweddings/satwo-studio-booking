@@ -62,7 +62,7 @@ const bookingCopy = {
   "Tempahan hanya disahkan setelah pembayaran deposit berjaya diterima.": "Your booking is confirmed only after successful deposit payment.",
   "Saya telah membaca, memahami dan bersetuju dengan": "I have read, understood and agree to the",
   "Terma & Syarat Tempahan.": "Booking Terms & Conditions.",
-  "Mod ujian. FPX sahaja. Masa 15 minit bermula apabila slot pertama ditempah. Selesaikan pembayaran sebelum masa tamat.": "Test mode. FPX only. The 15-minute window starts when your first session is reserved. Complete payment before it expires.",
+  "Mod ujian. FPX sahaja. Masa 15 minit bermula selepas slot disahkan. Selesaikan pembayaran sebelum masa tamat.": "Test mode. FPX only. The 15-minute window starts after session confirmation. Complete payment before it expires.",
   "Bayar Deposit": "Pay Deposit",
   "Terma & Syarat Tempahan": "Booking Terms & Conditions",
   "01. Tempahan & Deposit": "01. Booking & Deposit",
@@ -507,10 +507,10 @@ if(privateTestKey) {
 }
 function currentHold(){return holdClient?.state.hold;}
 function checkoutLocked(){return Boolean(holdClient?.state.checkout);}
-function selectionLocked(){return holdBusy || checkoutLocked() || !!holdClient?.state.uncertain || !!holdClient?.state.pending || (!!currentHold() && (!holdClient?.clockVerified || currentHold().status==="converted")) || (!!privateTestKey && !holdOpsReady);}
+function selectionLocked(){return holdBusy || checkoutLocked() || !!holdClient?.state.uncertain || !!holdClient?.state.pending || !!holdClient?.state.intent || (!!currentHold() && (!holdClient?.clockVerified || currentHold().status==="converted")) || (!!privateTestKey && !holdOpsReady);}
 function holdMatches(){
     const h=currentHold();
-    if(!holdClient||!holdOpsReady||holdBusy||holdClient.storageFailed||holdClient.state.uncertain||holdClient.state.pending||!h||h.status!=="active"||holdClient.remaining()<=0)return false;
+    if(!holdClient||!holdOpsReady||holdBusy||holdClient.storageFailed||holdClient.state.uncertain||holdClient.state.pending||holdClient.state.intent||!h||h.status!=="active"||holdClient.remaining()<=0)return false;
     const s=h.slots;
     return s[0]?.deco===deco.value&&s[0]?.booking_date===date.value&&s[0]?.slot_time===time.value&&
         s.length===(hasExtraSlot?2:1)&&(!hasExtraSlot||s[1]?.slot_time===extraSlotTime);
@@ -783,7 +783,7 @@ function generateExtraTimeSlots() {
 
     button.addEventListener("click", async () => {
       if(selectionLocked()) return;
-      if(privateTestKey){await mutateExtra(slotTime);return;}
+      if(privateTestKey&&currentHold()){await mutateExtra(slotTime);return;}
       extraTimeSlots.querySelectorAll(".slot-button").forEach(item => {
         item.classList.remove("active");
         item.setAttribute("aria-pressed", "false");
@@ -1130,7 +1130,7 @@ function renderBookingNotes(selected) {
   document.getElementById('children-policy-note').textContent = child.startsWith('*') ? child : '*' + child;
 }
 pax.addEventListener("change", () => {
-    if(privateTestKey&&holdClient&&!selectionLocked()){
+    if(privateTestKey&&holdClient&&currentHold()?.status==="active"&&!selectionLocked()){
         try{holdClient.state.pax=Number(pax.value);holdClient.save();}
         catch{holdMessage=holdText("Simpanan sesi tidak tersedia.","Session storage unavailable.");}
     }
@@ -1167,7 +1167,7 @@ function updateContinueButton() {
         Math.min(selectableBackdrops.get(deco.value)?.max ?? 0, secondSlotReady ? Infinity : 15);
 
     const ready =
-        !!privateTestKey && holdMatches() && !checkoutLocked() &&
+        !!privateTestKey && (holdMatches() || draftReady()) && !checkoutLocked() &&
         quoteEligible() && !!priceQuote && priceKey === quoteKey() &&
         selectableBackdrops.has(deco.value) &&
         !!deco.value &&
@@ -1181,19 +1181,21 @@ function updateContinueButton() {
     continueBookingBtn.disabled = !ready;
 }
 
+// Slot clicks are provisional. Only an explicit confirmation may start a hold.
+function draftReady(){
+    return !!privateTestKey && !!holdClient && holdOpsReady && !holdClient.storageFailed &&
+        !currentHold() && !selectionLocked();
+}
+function showCustomerStep(){
+    if (!holdMatches() || checkoutLocked()) return;
+    paymentStep.hidden=true;customerStep.hidden=false;
+    customerStep.scrollIntoView({behavior:"smooth",block:"start"});
+}
 continueBookingBtn.addEventListener("click", () => {
-
     updateContinueButton();
-
-    if (continueBookingBtn.disabled) return;
-
-    paymentStep.hidden = true;
-    customerStep.hidden = false;
-
-    customerStep.scrollIntoView({
-        behavior: "smooth",
-        block: "start"
-    });
+    if(continueBookingBtn.disabled)return;
+    if(holdMatches()){showCustomerStep();return;}
+    if(draftReady())openReservationConfirmation();
 });
 
 backToBookingBtn.addEventListener("click", () => {
@@ -1289,7 +1291,7 @@ paymentBtn.addEventListener("click", () => {
     updateContinueButton();
 
     if (paymentBtn.disabled ||
-        continueBookingBtn.disabled) return;
+        continueBookingBtn.disabled || !holdMatches()) return;
 
     updatePaymentSummary();
     document.getElementById("voucher-message").textContent = "";
@@ -1490,17 +1492,17 @@ let appliedDeco="",appliedDate="",recoveringExpiry=false;
 function setHoldMessage(ms,en){holdMessage=holdText(ms,en);}
 function syncHoldUI(){
     if(!privateTestKey){holdPanel.hidden=true;return;}
-    const hold=currentHold(),pending=holdClient?.state.pending,uncertain=holdClient?.state.uncertain,locked=checkoutLocked();
+    const hold=currentHold(),pending=holdClient?.state.pending,intent=holdClient?.state.intent,uncertain=holdClient?.state.uncertain,locked=checkoutLocked();
     const busy=holdBusy||submitting;
     const blocked=selectionLocked()||busy||!holdClient||holdClient.storageFailed;
     const remain=holdClient?.remaining()||0;
     const active=hold?.status==="active"&&holdClient?.clockVerified;
     const timed=holdClient?.clockVerified&&["active","converted"].includes(hold?.status);
-    holdPanel.hidden=!(busy||hold||pending||holdMessage||locked||!holdClient||holdClient?.storageFailed);
+    holdPanel.hidden=!(busy||hold||pending||intent||holdMessage||locked||!holdClient||holdClient?.storageFailed);
     const statusMessage=holdMessage||(
         busy?holdText("Sedang menyemak tempahan slot…","Checking your reservation…"):
         locked?holdText("Semak tempahan asal. Jangan buat bayaran kedua.","Check your original booking. Do not pay twice."):
-        pending?holdText("Tempahan slot belum disahkan. Semak semula permintaan asal.","Reservation not confirmed. Retry the original request."):
+        (pending||intent)?holdText("Pilihan slot belum disahkan sepenuhnya. Semak semula permintaan asal.","Session selection is not fully confirmed. Retry the original request."):
         active?holdText("Slot ditempah sementara","Session temporarily reserved"):
         holdText("Sila pilih slot.","Select a session."));
     if(holdStatus.textContent!==statusMessage)holdStatus.textContent=statusMessage;
@@ -1509,10 +1511,10 @@ function syncHoldUI(){
     if(holdCountdown.textContent!==text) holdCountdown.textContent=text;
     holdCountdown.classList.toggle("reservation-urgent",remain<120);
     if(active&&!locked&&!busy&&remain<120&&!holdMessage)holdStatus.textContent=holdText("Masa untuk pembayaran hampir tamat.","Not enough time to begin payment.");
-    holdRetry.hidden=!(locked||pending||uncertain||(hold&&!holdClient.clockVerified));
+    holdRetry.hidden=!(locked||pending||intent||uncertain||(hold&&!holdClient.clockVerified));
     holdRetry.disabled=busy||!holdOpsReady||!holdClient||holdClient.storageFailed;
     holdRetry.textContent=locked?holdText("Semak / sambung pembayaran","Check / resume payment"):holdText("Semak semula","Retry verification");
-    holdRelease.hidden=!hold||locked||uncertain||!holdClient?.clockVerified||hold.status!=="active";
+    holdRelease.hidden=!hold||locked||intent||uncertain||!holdClient?.clockVerified||hold.status!=="active";
     holdRelease.disabled=busy||!holdOpsReady||!holdClient||holdClient.storageFailed;
     holdRelease.textContent=holdText("Lepaskan slot","Release session");
     deco.disabled=blocked;date.readOnly=blocked;pax.disabled=blocked;
@@ -1540,7 +1542,7 @@ async function runHoldTask(work){
     try{await work();}
     catch{
         setHoldMessage("Tempahan slot belum dapat disahkan. Semak semula atau pilih slot selepas status disahkan.","Your reservation could not be verified. Retry or choose a session once its status is confirmed.");
-        if(!currentHold()&&!holdClient.state.pending)try{resetUnreserved();await generateSlots();}catch{}
+        if(!currentHold()&&!holdClient.state.pending&&!holdClient.state.intent)try{resetUnreserved();await generateSlots();}catch{}
     }finally{
         holdBusy=false;syncHoldUI();updateSummary();
     }
@@ -1600,15 +1602,32 @@ async function createHold(slot){
     holdMessage="";
     await displayActiveHold();
 }
+function markDraftPrimary(slot){
+    if(slot.deco!==deco.value||slot.booking_date!==date.value)return false;
+    const buttons=[...timeSlots.querySelectorAll(".slot-button")];
+    if(!buttons.some(b=>b.dataset.time===slot.slot_time))return false;
+    if(time.value===slot.slot_time)return true;
+    time.value=slot.slot_time;
+    extraSlotTime="";
+    for(const b of buttons){
+        const active=b.dataset.time===slot.slot_time;
+        b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));
+    }
+    if(hasExtraSlot)generateExtraTimeSlots();
+    holdMessage="";
+    updateSummary();syncHoldUI();
+    return true;
+}
 async function selectPrimary(slot){
-    if(selectionLocked()||!holdClient)return;
+    if(selectionLocked()||!holdClient||holdClient.storageFailed)return;
     if(SatwoReservation.sameSlot(currentHold()?.slots[0],slot)&&currentHold()?.status==="active")return;
+    if(!currentHold()){markDraftPrimary(slot);return;}
+    // Changing the first slot releases the old reservation, but the replacement
+    // is a draft again. Never silently start a new timer.
     await runHoldTask(async()=>{
-        if(currentHold()){
-            await holdClient.release();
-            resetUnreserved();
-        }
-        await createHold(slot);
+        await holdClient.release();
+        resetUnreserved();await generateSlots();
+        if(!markDraftPrimary(slot))setHoldMessage("Slot ini tidak lagi tersedia. Sila pilih masa lain.","This session is no longer available. Choose another time.");
     });
 }
 async function changeBookingSelection(nextDeco,nextDate){
@@ -1617,9 +1636,16 @@ async function changeBookingSelection(nextDeco,nextDate){
     }
     if(selectionLocked()||!holdClient){restoreSelection();return;}
     if(nextDeco===appliedDeco&&nextDate===appliedDate)return;
+    if(!currentHold()){
+        holdMessage="";
+        resetUnreserved();
+        deco.value=nextDeco;date.value=nextDate;rememberSelection();updatePaxOptions();
+        await generateSlots();syncHoldUI();
+        return;
+    }
     restoreSelection();
     await runHoldTask(async()=>{
-        if(currentHold()) await holdClient.release();
+        await holdClient.release();
         resetUnreserved();
         deco.value=nextDeco;date.value=nextDate;rememberSelection();updatePaxOptions();await generateSlots();
     });
@@ -1717,10 +1743,13 @@ holdRetry.addEventListener("click",async()=>{
         finally{submitting=false;securityToken="";if(widgetId!==null)try{window.turnstile.reset(widgetId);}catch{}syncHoldUI();}
         return;
     }
+    const recoveringSelection=!!holdClient.state.intent;
     await runHoldTask(async()=>{
-        if(holdClient.state.pending)await createHold(holdClient.state.pending.slot);
+        if(holdClient.state.intent)await reserveConfirmedSelection(holdClient.state.intent);
+        else if(holdClient.state.pending)await createHold(holdClient.state.pending.slot);
         else if(currentHold())await verifyHeldState();
     });
+    if(recoveringSelection&&holdMatches())showCustomerStep();
 });
 holdRelease.addEventListener("click",()=>{
     if(selectionLocked())return;
@@ -1747,7 +1776,20 @@ async function restoreReservation(){
         try{await holdClient.get();}catch{}
         showCheckoutRecovery();return;
     }
-    if(holdClient.state.pending){
+    if(holdClient.state.intent){
+        const intent=holdClient.state.intent;
+        // Do not start or extend a confirmed request automatically after refresh.
+        // A retry must recover the same request/selected group.
+        if(currentHold()){
+            try{await holdClient.get();}catch{}
+        }
+        const first=intent.primary;
+        if(selectableBackdrops.has(first.deco)){
+            deco.value=first.deco;date.value=first.booking_date;rememberSelection();updatePaxOptions();
+            await generateSlots();
+        }
+        setHoldMessage("Pilihan slot asal belum disahkan sepenuhnya. Tekan Semak semula.","Original session selection is not fully confirmed. Select Retry verification.");
+    }else if(holdClient.state.pending){
         const slot=holdClient.state.pending.slot;
         if(selectableBackdrops.has(slot.deco)){deco.value=slot.deco;date.value=slot.booking_date;rememberSelection();updatePaxOptions();await generateSlots();}
         setHoldMessage("Permintaan slot asal belum disahkan. Tekan Semak semula.","Original reservation request is unverified. Select Retry verification.");
@@ -1756,6 +1798,58 @@ async function restoreReservation(){
     }
     syncHoldUI();
 }
+// Reservation consent dialog: original sa'two theme, with the final draft summary.
+const reservationDialog=document.getElementById("reservation-confirm-dialog");
+const reservationConfirm=document.getElementById("reservation-confirm-yes");
+const reservationCancel=document.getElementById("reservation-confirm-no");
+let confirmationDraft=null;
+function chosenSelection(){
+    const first={deco:deco.value,booking_date:date.value,slot_time:time.value};
+    return {primary:first,extra:hasExtraSlot&&extraSlotTime?{...first,slot_time:extraSlotTime}:null,pax:Number(pax.value)};
+}
+function openReservationConfirmation(){
+    if(!draftReady()||!quoteEligible()||!priceQuote||priceKey!==quoteKey())return;
+    const selection=chosenSelection();
+    if(!SatwoReservation.validSelection(selection))return;
+    confirmationDraft={selection,key:quoteKey(),total:priceQuote.total};
+    document.getElementById("reservation-confirm-title").textContent=holdText("Sahkan pilihan sesi","Confirm your session selection");
+    document.getElementById("reservation-confirm-copy").textContent=holdText("Slot yang dipilih akan disimpan sementara selama 15 minit. Masa bermula selepas slot disahkan. Selesaikan maklumat dan bayaran deposit dalam tempoh ini.","Your selected sessions will be held for 15 minutes once confirmed. Complete your details and deposit payment within this time.");
+    document.getElementById("reservation-confirm-setting").textContent=selectableBackdrops.get(deco.value).name+" · "+formatDate(date.value);
+    const items=[selection.primary,...(selection.extra?[selection.extra]:[])];
+    const times=items.map(slot=>{const [h,m]=slot.slot_time.split(":").map(Number);const start=h*60+m;return formatTime(start)+" – "+formatTime(start+selectedTiming().session_minutes);});
+    document.getElementById("reservation-confirm-times").textContent=times.join("  /  ");
+    document.getElementById("reservation-confirm-guests").textContent=holdText(selection.pax+" orang",selection.pax+" guests");
+    document.getElementById("reservation-confirm-total").textContent=formatMoney(priceQuote.total);
+    document.getElementById("reservation-confirm-total-label").textContent=holdText("Jumlah anggaran","Estimated total");
+    reservationConfirm.textContent=holdText("Sahkan & teruskan","Confirm & continue");
+    reservationCancel.textContent=holdText("Semak semula","Review selection");
+    if(!reservationDialog.open)reservationDialog.showModal();
+}
+reservationCancel.addEventListener("click",()=>{confirmationDraft=null;reservationDialog.close();});
+reservationDialog.addEventListener("cancel",()=>{confirmationDraft=null;});
+async function reserveConfirmedSelection(selection){
+    const result=await holdClient.reserveSelection(selection,async()=>{
+        setHoldMessage("Sila lengkapkan pengesahan untuk menempah pilihan slot.","Complete verification to reserve your selected sessions.");syncHoldUI();
+        const token=await reservationCaptcha();
+        setHoldMessage("Sedang mengesahkan pilihan slot…","Confirming your selected sessions…");syncHoldUI();
+        return token;
+    });
+    if(result.status!=="active"){
+        resetUnreserved();await generateSlots();
+        setHoldMessage("Pilihan slot tidak dapat disimpan sepenuhnya. Slot sementara telah dilepaskan atau tamat. Sila pilih masa semula.","The full selection could not be reserved. Temporary sessions were released or expired. Select a time again.");return;
+    }
+    holdMessage="";
+    await displayActiveHold();
+}
+reservationConfirm.addEventListener("click",async()=>{
+    const draft=confirmationDraft;
+    confirmationDraft=null;reservationDialog.close();
+    if(!draft||!draftReady()||!quoteEligible()||priceKey!==draft.key||quoteKey()!==draft.key||priceQuote?.total!==draft.total){
+        setHoldMessage("Pilihan atau harga berubah. Sila semak semula sebelum meneruskan.","The selection or price changed. Please review before continuing.");syncHoldUI();return;
+    }
+    await runHoldTask(()=>reserveConfirmedSelection(draft.selection));
+    if(holdMatches())showCustomerStep();
+});
 if(privateTestKey){
     // Block interaction until published configuration/collections are loaded and saved state is checked.
     syncHoldUI();

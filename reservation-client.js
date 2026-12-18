@@ -14,6 +14,19 @@ function slotFrom(s) {
   return slot;
 }
 function sameSlot(a,b){return !!a&&!!b&&a.deco===b.deco&&a.booking_date===b.booking_date&&a.slot_time===b.slot_time;}
+function validSelection(s){
+  return !!s && validSlot(s.primary) && (!s.extra || validSlot(s.extra) && !sameSlot(s.primary,s.extra) &&
+      s.primary.deco===s.extra.deco && s.primary.booking_date===s.extra.booking_date) &&
+      Number.isSafeInteger(s.pax) && s.pax>0 && s.pax<=25;
+}
+function sameSelection(a,b){
+  return validSelection(a)&&validSelection(b)&&sameSlot(a.primary,b.primary)&&
+      ((!a.extra&&!b.extra)||sameSlot(a.extra,b.extra))&&a.pax===b.pax;
+}
+function matchesSelection(hold,selection){
+  return !!hold && validSelection(selection) && hold.slots.length===(selection.extra?2:1)&&
+      sameSlot(hold.slots[0],selection.primary)&&(!selection.extra||sameSlot(hold.slots[1],selection.extra));
+}
 function randomCredential(c){return Array.from(c.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,"0")).join("");}
 function checkoutUrl(value) {
   const url = new URL(value);
@@ -48,13 +61,13 @@ function parseReservation(data,prior=null){
 class ReservationClient {
   constructor({storage,crypto,request,now=()=>performance.now()}){
     this.storage=storage;this.crypto=crypto;this.request=request;this.now=now;this.clockEnd=0;this.clockVerified=false;
-    this.state={credential:null,pending:null,hold:null,checkout:null,pax:null,uncertain:false};
+    this.state={credential:null,pending:null,hold:null,checkout:null,intent:null,pax:null,uncertain:false};
     this.storageFailed=false;
     try{
       const raw=storage.getItem(STORE);
       if(raw){
         const s=JSON.parse(raw);
-        if(!HEX.test(s.credential||"") || (s.pending&&(!UUID.test(s.pending.id)||!validSlot(s.pending.slot))) || (s.hold&&(!ID.test(s.hold.id)||!HEX.test(s.hold.token)||!Array.isArray(s.hold.slots)||!s.hold.slots.every(validSlot))) || (s.checkout&&(!s.hold||!UUID.test(s.checkout.payload?.idempotency_key)||!Array.isArray(s.checkout.approved)||s.checkout.approved.length!==3))) throw Error("INVALID_SAVED_STATE");
+        if(!HEX.test(s.credential||"") || (s.intent&&(!validSelection(s.intent)||!["reserving","releasing"].includes(s.intent.phase))) || (s.pending&&(!UUID.test(s.pending.id)||!validSlot(s.pending.slot))) || (s.hold&&(!ID.test(s.hold.id)||!HEX.test(s.hold.token)||!Array.isArray(s.hold.slots)||!s.hold.slots.every(validSlot))) || (s.checkout&&(!s.hold||!UUID.test(s.checkout.payload?.idempotency_key)||!Array.isArray(s.checkout.approved)||s.checkout.approved.length!==3))) throw Error("INVALID_SAVED_STATE");
         this.state={...this.state,...s};
       }
     }catch{this.storageFailed=true;}
@@ -65,7 +78,7 @@ class ReservationClient {
     catch{this.storageFailed=true;throw Error("SESSION_STORAGE_UNAVAILABLE");}
   }
   clear(){
-    this.state.pending=null;this.state.hold=null;this.state.checkout=null;this.state.uncertain=false;this.state.pax=null;this.clockEnd=0;this.clockVerified=false;this.save();
+    this.state.pending=null;this.state.hold=null;this.state.checkout=null;this.state.intent=null;this.state.uncertain=false;this.state.pax=null;this.clockEnd=0;this.clockVerified=false;this.save();
   }
   credentials(){
     if(!this.state.credential){this.state.credential=randomCredential(this.crypto);this.save();}
@@ -126,8 +139,65 @@ class ReservationClient {
     if(data.success!==true||data.reservation_id!==this.state.hold.id||!["released","expired"].includes(data.status))throw Error(data.code||"RELEASE_UNVERIFIED");
     this.clear();
   }
+  // Only call after explicit customer confirmation. Store the requested group before
+  // any network mutation, so an interrupted two-slot reservation cannot become a
+  // silently accepted one-slot checkout.
+  async reserveSelection(selection,getToken){
+    if(this.state.checkout||!validSelection(selection)||typeof getToken!=="function")throw Error("INVALID_SELECTION");
+    if(this.state.intent){
+      if(!sameSelection(this.state.intent,selection))throw Error("SELECTION_CONFIRMATION_CONFLICT");
+    }else{
+      if(this.state.hold||this.state.pending||this.state.uncertain)throw Error("PREVIOUS_RESERVATION_UNVERIFIED");
+      this.credentials();
+      this.state.intent={primary:slotFrom(selection.primary),extra:selection.extra?slotFrom(selection.extra):null,pax:selection.pax,phase:"reserving"};
+      this.save();
+    }
+    const intent=this.state.intent;
+    const releasePartial=async()=>{
+      intent.phase="releasing";this.save();
+      await this.release();
+      return {status:"released",reason:"SELECTION_UNAVAILABLE"};
+    };
+    let h;
+    if(this.state.hold){
+      h=await this.get();
+    }else{
+      try{
+        if(intent.phase!=="reserving")throw Error("RELEASE_UNVERIFIED");
+        const token=await getToken();
+        h=await this.create(intent.primary,token);
+      }catch(e){
+        // No server request has been accepted if neither pending nor hold exists.
+        // Uncertain creation keeps its original request ID and full selection.
+        if(!this.state.pending&&!this.state.hold){this.state.intent=null;this.save();}
+        throw e;
+      }
+    }
+    if(["released","expired"].includes(h.status)){
+      this.clear();return {status:h.status,reason:"SELECTION_UNAVAILABLE"};
+    }
+    if(h.status!=="active")throw Error("SELECTION_UNVERIFIED");
+    if(intent.phase==="releasing"||!sameSlot(h.slots[0],intent.primary)||this.remaining()<=0)return releasePartial();
+    if(!matchesSelection(h,intent)){
+      if(!intent.extra||h.slots.length!==1)return releasePartial();
+      try{h=await this.change("add",intent.extra);}
+      catch{
+        // The add may have committed even when its response was lost. Read
+        // server state before deciding whether to keep or release the group.
+        h=await this.get();
+        if(["released","expired"].includes(h.status)){
+          this.clear();return {status:h.status,reason:"SELECTION_UNAVAILABLE"};
+        }
+        if(h.status!=="active")throw Error("SELECTION_UNVERIFIED");
+        if(!matchesSelection(h,intent))return releasePartial();
+      }
+    }
+    if(!matchesSelection(h,intent)||this.remaining()<=0)return releasePartial();
+    this.state.pax=intent.pax;this.state.intent=null;this.save();
+    return {status:"active",hold:h};
+  }
   setCheckout(payload,approved){
-    if(this.state.checkout||!this.state.hold||this.state.hold.status!=="active"||this.state.uncertain||this.remaining()<120)throw Error("CHECKOUT_NOT_READY");
+    if(this.state.checkout||this.state.intent||!this.state.hold||this.state.hold.status!=="active"||this.state.uncertain||this.remaining()<120)throw Error("CHECKOUT_NOT_READY");
     if(!Array.isArray(approved)||approved.length!==3||approved.some(x=>!Number.isSafeInteger(x)||x<0)) throw Error("INVALID_APPROVED_AMOUNT");
     this.state.checkout={payload:{...payload,idempotency_key:this.crypto.randomUUID()},approved:[...approved],slots:structuredClone(this.state.hold.slots)};
     this.save();
@@ -151,6 +221,6 @@ class ReservationClient {
     throw Error("PAYMENT_RESPONSE_UNVERIFIED");
   }
 }
-const api={ReservationClient,STORE,validSlot,sameSlot,parseReservation,approvedMatch,checkoutUrl};
+const api={ReservationClient,STORE,validSlot,sameSlot,validSelection,sameSelection,matchesSelection,parseReservation,approvedMatch,checkoutUrl};
 if(typeof module==="object"&&module.exports)module.exports=api;else root.SatwoReservation=api;
 })(typeof window!=="undefined"?window:this);

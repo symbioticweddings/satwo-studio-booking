@@ -20,7 +20,7 @@
         } catch {}
     })();
     </script>
-    <link rel="stylesheet" href="style.css?v=reservation-private1">
+    <link rel="stylesheet" href="style.css?v=reservation-consent2">
     <style>
     @media (max-width: 600px) {
         main .session-info { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0; padding:20px 8px; }
@@ -457,7 +457,7 @@ class="primary-button" disabled>
 
         <div id="turnstile-widget"></div>
         <p id="checkout-message" role="status" aria-live="polite"></p>
-        <p class="payment-note">Mod ujian. FPX sahaja. Masa 15 minit bermula apabila slot pertama ditempah. Selesaikan pembayaran sebelum masa tamat.</p>
+        <p class="payment-note">Mod ujian. FPX sahaja. Masa 15 minit bermula selepas slot disahkan. Selesaikan pembayaran sebelum masa tamat.</p>
         <button type="button"
             id="pay-deposit"
             class="primary-button"
@@ -495,6 +495,23 @@ class="primary-button" disabled>
     <span>© 2027 sa'two studio. Hak cipta terpelihara.</span>
 </footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<dialog id="reservation-confirm-dialog" class="reservation-confirm-dialog" aria-labelledby="reservation-confirm-title" aria-describedby="reservation-confirm-copy">
+  <h2 id="reservation-confirm-title">Sahkan pilihan sesi</h2>
+  <div class="reservation-confirm-summary">
+    <strong id="reservation-confirm-setting"></strong>
+    <div id="reservation-confirm-times"></div>
+    <div id="reservation-confirm-guests"></div>
+    <div class="reservation-confirm-total-row">
+      <span id="reservation-confirm-total-label">Jumlah anggaran</span>
+      <strong id="reservation-confirm-total"></strong>
+    </div>
+  </div>
+  <p id="reservation-confirm-copy">Slot yang dipilih akan disimpan sementara selama 15 minit. Masa bermula selepas slot disahkan.</p>
+  <div class="reservation-confirm-actions">
+    <button type="button" id="reservation-confirm-no" class="slot-edit-button" autofocus>Semak semula</button>
+    <button type="button" id="reservation-confirm-yes" class="primary-button">Sahkan &amp; teruskan</button>
+  </div>
+</dialog>
 <aside id="reservation-panel" class="reservation-panel" hidden aria-label="Tempahan slot">
   <div id="reservation-status" role="status" aria-live="polite"></div>
   <strong id="reservation-countdown" aria-label="Baki masa" hidden></strong>
@@ -503,8 +520,8 @@ class="primary-button" disabled>
     <button type="button" id="reservation-release" class="slot-edit-button" hidden>Lepaskan slot</button>
   </div>
 </aside>
-<script src="reservation-client.js?v=1" defer></script>
-<script src="script.js?v=reservation-private1" defer></script>
+<script src="reservation-client.js?v=2" defer></script>
+<script src="script.js?v=reservation-consent2" defer></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
 
 <dialog id="backdrop-lightbox" aria-labelledby="gallery-title">
