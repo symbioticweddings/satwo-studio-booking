@@ -62,7 +62,7 @@ const bookingCopy = {
   "Tempahan hanya disahkan setelah pembayaran deposit berjaya diterima.": "Your booking is confirmed only after successful deposit payment.",
   "Saya telah membaca, memahami dan bersetuju dengan": "I have read, understood and agree to the",
   "Terma & Syarat Tempahan.": "Booking Terms & Conditions.",
-  "Mod ujian. FPX sahaja. Tempoh pembayaran 15 minit. Jumlah muktamad disahkan oleh server.": "Test mode. FPX only. Payment window: 15 minutes. Final amount is verified by the server.",
+  "Mod ujian. FPX sahaja. Masa 15 minit bermula apabila slot pertama ditempah. Selesaikan pembayaran sebelum masa tamat.": "Test mode. FPX only. The 15-minute window starts when your first session is reserved. Complete payment before it expires.",
   "Bayar Deposit": "Pay Deposit",
   "Terma & Syarat Tempahan": "Booking Terms & Conditions",
   "01. Tempahan & Deposit": "01. Booking & Deposit",
@@ -476,7 +476,7 @@ async function loadPublishedCollections() {
         grid.replaceChildren(node('p','',en?'Unable to load collections. Please refresh.':'Koleksi tidak dapat dimuatkan. Sila muat semula.'));
     }
 }
-void loadBookingLanguage().then(()=>Promise.all([loadPublishedColours(),loadPublishedCollections(),loadPublishedTerms(),loadFooterContacts()]));
+const initialPresentation = loadBookingLanguage().then(()=>Promise.allSettled([loadPublishedColours(),loadPublishedCollections(),loadPublishedTerms(),loadFooterContacts()]));
 
 // Temporary private testing access. Key stays in memory only.
 let privateTestKey = "";
@@ -485,6 +485,35 @@ if (new URLSearchParams(location.search).get("private-test") === "1") {
     if (entered && /^[a-f0-9]{64}$/i.test(entered.trim())) {
         privateTestKey = entered.trim();
     }
+}
+
+// The passkey is never stored. Reservation and original checkout recovery data
+// remain in this tab's sessionStorage, not in localStorage or the URL.
+let holdClient = null, holdOpsReady = false, holdBusy = false, holdMessage = "";
+const holdText = (ms,en) => bookingLanguage === "en" ? en : ms;
+async function reservationRequest(body){
+    if (!privateTestKey) throw Error("PRIVATE_TEST_REQUIRED");
+    const r = await fetch(SUPABASE_URL + "/functions/v1/customer-create-booking", {
+        method:"POST",headers:{"Content-Type":"application/json",apikey:SUPABASE_KEY,"x-private-test-key":privateTestKey},
+        body:JSON.stringify(body),signal:AbortSignal.timeout(45000)
+    });
+    const data = await r.json();
+    if(!data || typeof data.success !== "boolean" || (data.success && !r.ok)) throw Error("UNVERIFIED_RESPONSE");
+    return data;
+}
+if(privateTestKey) {
+    try {holdClient = new SatwoReservation.ReservationClient({storage:sessionStorage,crypto,request:reservationRequest});}
+    catch {holdClient = null;}
+}
+function currentHold(){return holdClient?.state.hold;}
+function checkoutLocked(){return Boolean(holdClient?.state.checkout);}
+function selectionLocked(){return holdBusy || checkoutLocked() || !!holdClient?.state.uncertain || !!holdClient?.state.pending || (!!currentHold() && (!holdClient?.clockVerified || currentHold().status==="converted")) || (!!privateTestKey && !holdOpsReady);}
+function holdMatches(){
+    const h=currentHold();
+    if(!holdClient||!holdOpsReady||holdBusy||holdClient.storageFailed||holdClient.state.uncertain||holdClient.state.pending||!h||h.status!=="active"||holdClient.remaining()<=0)return false;
+    const s=h.slots;
+    return s[0]?.deco===deco.value&&s[0]?.booking_date===date.value&&s[0]?.slot_time===time.value&&
+        s.length===(hasExtraSlot?2:1)&&(!hasExtraSlot||s[1]?.slot_time===extraSlotTime);
 }
 
 async function privateAvailability(decoValue, dateValue) {
@@ -596,14 +625,20 @@ function updateExtraSlotSection() {
 }
 
 // Buka atau tutup pilihan slot kedua
-addSlotBtn.addEventListener("click", () => {
+addSlotBtn.addEventListener("click", async () => {
+  if (selectionLocked()) return;
   if (!deco.value || !date.value || !time.value) {
     alert(tr("Sila pilih dekorasi, tarikh dan masa slot pertama dahulu."));
     return;
   }
 
   if (hasExtraSlot) {
+    if(privateTestKey && currentHold()?.slots.length === 2) {
+        await mutateExtra(null);
+        return;
+    }
     resetExtraSlot();
+    expandFirstSlot();
   } else {
     hasExtraSlot = true;
       generateExtraTimeSlots();
@@ -722,11 +757,9 @@ async function loadPublicBookingConfiguration() {
     }
 }
 
-void loadPublicBookingConfiguration();
+const initialConfig = loadPublicBookingConfiguration();
 function generateExtraTimeSlots() {
   extraTimeSlots.innerHTML = "";
-  extraSlotTime = "";
-
   if (!time.value) return;
 
   const selectedTime = time.value;
@@ -737,7 +770,7 @@ function generateExtraTimeSlots() {
     // Jangan benarkan masa yang sama dengan Slot 1
     const minutes = value => { const [h,m] = value.split(':').map(Number); return h*60+m; };
     const timing = selectedTiming();
-    if (!timing || slot.disabled || Math.abs(minutes(slotTime)-minutes(selectedTime)) !== timing.slot_interval) return;
+    if (!timing || Math.abs(minutes(slotTime)-minutes(selectedTime)) !== timing.slot_interval) return;
 
     const button = document.createElement("button");
 
@@ -745,9 +778,12 @@ function generateExtraTimeSlots() {
     button.className = "slot-button";
     button.textContent = slot.textContent;
     button.dataset.time = slotTime;
-    button.setAttribute("aria-pressed", "false");
+    button.setAttribute("aria-pressed", String(slotTime===extraSlotTime));
+    button.classList.toggle("active",slotTime===extraSlotTime);
 
-    button.addEventListener("click", () => {
+    button.addEventListener("click", async () => {
+      if(selectionLocked()) return;
+      if(privateTestKey){await mutateExtra(slotTime);return;}
       extraTimeSlots.querySelectorAll(".slot-button").forEach(item => {
         item.classList.remove("active");
         item.setAttribute("aria-pressed", "false");
@@ -824,8 +860,13 @@ async function generateSlots() {
     const requestId = ++slotRequestId;
 
     timeSlots.innerHTML = "";
-    time.value = "";
-    expandFirstSlot();
+    const held=currentHold();
+    const retained=held?.status==="active" && held.slots[0]?.deco===deco.value && held.slots[0]?.booking_date===date.value;
+    time.value = retained ? held.slots[0].slot_time : "";
+    if(retained&&held.slots.length===2){
+        hasExtraSlot=true;extraSlotTime=held.slots[1].slot_time;
+        extraSlotContainer.hidden=false;addSlotBtn.textContent=tr("− Buang Slot Tambahan");collapseFirstSlot();
+    } else expandFirstSlot();
     updateSummary();
 
     if (!selectedTiming() || !deco.value || !date.value ||
@@ -841,12 +882,15 @@ async function generateSlots() {
     }
 timeSlots.textContent = tr("Sedang menyemak slot...");
 
-const { data: available, error } = privateTestKey
+const { data: fetchedAvailable, error: availabilityError } = privateTestKey
     ? await privateAvailability(deco.value.toLowerCase(), date.value)
     : await supabaseClient.rpc("get_available_slots", {
         p_deco: deco.value.toLowerCase(), p_date: date.value
     });
 if (requestId !== slotRequestId) return;
+const owned = currentHold()?.status==="active" ? currentHold().slots.filter(s=>s.deco===deco.value&&s.booking_date===date.value) : [];
+const available = [...(Array.isArray(fetchedAvailable)&&!availabilityError?fetchedAvailable:[]),...owned];
+const error = availabilityError && !owned.length;
 timeSlots.innerHTML = "";
 if (error || !Array.isArray(available) || !available.length) {
 
@@ -893,8 +937,11 @@ for (const value of [...new Set(available.map(x => String(x.slot_time).slice(0,5
     button.dataset.time = value;
     const [hours, minutes] = value.split(":").map(Number);
     button.textContent = formatTime(hours * 60 + minutes);
-    button.setAttribute("aria-pressed", "false");
-    button.onclick = () => {
+    button.setAttribute("aria-pressed", String(time.value===value));
+    button.classList.toggle("active",time.value===value);
+    button.onclick = async () => {
+        if(selectionLocked())return;
+        if(privateTestKey){await selectPrimary({deco:deco.value,booking_date:date.value,slot_time:value});return;}
         grid.querySelectorAll("button").forEach(b => {b.classList.toggle("active", b === button); b.setAttribute("aria-pressed", String(b === button));});
         time.value = value;
         if (hasExtraSlot) generateExtraTimeSlots();
@@ -913,6 +960,8 @@ timeSlots.appendChild(grid);
             : `Setiap sesi fotografi berdurasi ${selectedTiming().session_minutes} minit.`;
 
     timeSlots.appendChild(note);
+    if(hasExtraSlot) generateExtraTimeSlots();
+    if(holdOpsReady) syncHoldUI();
 }
 
 // Calculate booking price
@@ -1025,30 +1074,20 @@ refreshPaymentOnBookingChange();
 
 // Collection selection
 
-document.getElementById('published-collections').addEventListener('click', event => {
+document.getElementById('published-collections').addEventListener('click', async event => {
     const button = event.target.closest('button.select-button');
-    if (!button || !selectableBackdrops.has(button.dataset.deco)) return;
-    deco.value = button.dataset.deco;
-    resetExtraSlot();
-    updatePaxOptions();
-    generateSlots();
-    updateSummary();
+    if (!button || !selectableBackdrops.has(button.dataset.deco) || selectionLocked()) return;
+    await changeBookingSelection(button.dataset.deco,date.value);
     document.getElementById('booking').scrollIntoView({behavior:'smooth'});
 });
 
 // Event listeners
 
-deco.addEventListener("change", () => {
-  resetExtraSlot();
-  updatePaxOptions();
-  generateSlots();
-  updateSummary();
+deco.addEventListener("change", async () => {
+    await changeBookingSelection(deco.value,date.value);
 });
-
-date.addEventListener("change", () => {
-  resetExtraSlot();
-  generateSlots();
-  updateSummary();
+date.addEventListener("change", async () => {
+    await changeBookingSelection(deco.value,date.value);
 });
 function updatePaxOptions() {
   const selected = selectableBackdrops.get(deco.value);
@@ -1090,7 +1129,13 @@ function renderBookingNotes(selected) {
   const child = resolve(saved?.children_note, en ? 'Children under 5 years old are not included in the guest count.' : 'Kanak-kanak di bawah umur 5 tahun tidak dikira dalam jumlah orang.');
   document.getElementById('children-policy-note').textContent = child.startsWith('*') ? child : '*' + child;
 }
-pax.addEventListener("change", updateSummary);
+pax.addEventListener("change", () => {
+    if(privateTestKey&&holdClient&&!selectionLocked()){
+        try{holdClient.state.pax=Number(pax.value);holdClient.save();}
+        catch{holdMessage=holdText("Simpanan sesi tidak tersedia.","Session storage unavailable.");}
+    }
+    updateSummary();if(holdOpsReady)syncHoldUI();
+});
 
 // Initialize prototype
 
@@ -1122,7 +1167,7 @@ function updateContinueButton() {
         Math.min(selectableBackdrops.get(deco.value)?.max ?? 0, secondSlotReady ? Infinity : 15);
 
     const ready =
-        !!privateTestKey &&
+        !!privateTestKey && holdMatches() && !checkoutLocked() &&
         quoteEligible() && !!priceQuote && priceKey === quoteKey() &&
         selectableBackdrops.has(deco.value) &&
         !!deco.value &&
@@ -1152,7 +1197,7 @@ continueBookingBtn.addEventListener("click", () => {
 });
 
 backToBookingBtn.addEventListener("click", () => {
-
+    if(checkoutLocked()||holdBusy||submitting)return;
     paymentStep.hidden = true;
     customerStep.hidden = true;
 
@@ -1262,7 +1307,7 @@ paymentBtn.addEventListener("click", () => {
 });
 
 backToCustomerBtn.addEventListener("click", () => {
-
+    if(checkoutLocked()||holdBusy||submitting)return;
     paymentStep.hidden = true;
     customerStep.hidden = false;
 
@@ -1310,7 +1355,7 @@ closeTermsBtn.addEventListener("click", () => {
 });
 
 function updateDepositButton() {
-    payDepositBtn.disabled = !publishedTerms || !agreeTerms.checked || !securityToken || submitting || continueBookingBtn.disabled || (voucherInput.value.trim() !== "" && voucherApproved !== voucherSignature());
+    payDepositBtn.disabled = !holdMatches() || checkoutLocked() || holdClient.remaining()<120 || !publishedTerms || !agreeTerms.checked || !securityToken || submitting || continueBookingBtn.disabled || (voucherInput.value.trim() !== "" && voucherApproved !== voucherSignature());
 }
 
 agreeTerms.addEventListener("change", updateDepositButton);
@@ -1349,7 +1394,6 @@ if (voucherGroup && paymentSummaryBox) {
 let voucherApproved = "", voucherSequence = 0;
 function voucherSignature() { return JSON.stringify([voucherInput.value.trim().toUpperCase(),deco.value,date.value,time.value,hasExtraSlot,extraSlotTime,pax.value]); }
 let securityToken = "", submitting = false, widgetId = null;
-let lastPayload = "", requestKey = "";
 const checkoutMessage = document.getElementById("checkout-message");
 function initTurnstile() {
     if (widgetId !== null) return;
@@ -1369,6 +1413,7 @@ refreshPaymentOnBookingChange = () => {
     const current = voucherSignature();
     if (current === lastBookingSignature) return;
     lastBookingSignature = current;
+    if(checkoutLocked()) return;
     agreeTerms.checked = false;
     updatePaymentSummary();
     updateDepositButton();
@@ -1396,43 +1441,34 @@ document.getElementById("check-voucher").onclick = async () => {
     } catch {if (seq === voucherSequence) message.textContent = tr("Semakan voucher terganggu.");}
 };
 payDepositBtn.addEventListener("click", async () => {
-    validateCustomerForm(); updateContinueButton();
-    if (voucherInput.value.trim() && voucherApproved !== voucherSignature()) { updateDepositButton(); return; }
-    if (submitting || !publishedTerms || !securityToken || !agreeTerms.checked || paymentBtn.disabled || continueBookingBtn.disabled) return;
-    const approvedAmounts = ["payment-total","payment-deposit","payment-balance"].map(id=>document.getElementById(id).textContent);
-    const approvedKey = quoteKey();
-    const slots = [time.value, ...(hasExtraSlot ? [extraSlotTime] : [])].map(t => ({deco:deco.value.toLowerCase(),booking_date:date.value,slot_time:t,pax:Number(pax.value)}));
-    const payload = {customer_name:nameInput.value.trim(),phone:phoneInput.value,email:emailInput.value.trim(),notes:document.getElementById("customer-note").value,voucher_code:document.getElementById("voucher-code").value.trim().toUpperCase(),terms_accepted:true,terms_version:publishedTerms.version,terms_language:publishedTerms.language,slots};
-    const serialized = JSON.stringify(payload);
-    if (lastPayload !== serialized) {requestKey = crypto.randomUUID(); lastPayload = serialized;}
-    submitting = true; updateDepositButton(); backToCustomerBtn.disabled = true;
-    checkoutMessage.textContent = tr("Sedang menyediakan pembayaran. Jangan tutup halaman.");
-    try {
-        const fresh = await fetchQuote();
-        if (approvedKey !== quoteKey() || !priceQuote || JSON.stringify(fresh)!==JSON.stringify(priceQuote)) { priceKey=""; calculatePrice(); agreeTerms.checked=false; checkoutMessage.textContent=bookingLanguage==="en"?"Price changed. Return to booking and review again.":"Harga berubah. Kembali ke tempahan dan semak semula."; return; }
-        const response = await fetch(SUPABASE_URL + "/functions/v1/customer-create-booking", {method:"POST",headers:{"Content-Type":"application/json",apikey:SUPABASE_KEY,...(privateTestKey ? {"x-private-test-key":privateTestKey} : {})},body:JSON.stringify({...payload,idempotency_key:requestKey,turnstile_token:securityToken}),signal:AbortSignal.timeout(45000)});
-        const result = await response.json();
-        if (result.code === 'TERMS_VERSION_CHANGED' || result.code === 'TERMS_REQUIRED') {
-            agreeTerms.checked = false; publishedTerms = null; agreeTerms.disabled = true;
-            await loadPublishedTerms();
-            checkoutMessage.textContent = bookingLanguage==='en'?'Terms updated. Please review and agree again.':'Terma dikemas kini. Sila semak dan bersetuju semula.';
-            if(publishedTerms) termsDialog.showModal();
-            return;
+    validateCustomerForm();updateContinueButton();
+    if(payDepositBtn.disabled||submitting||!holdMatches()||checkoutLocked()||!publishedTerms||!securityToken||paymentBtn.disabled||!agreeTerms.checked) return;
+    const approvedKey=quoteKey(), approvedSignature=voucherSignature(), token=securityToken;
+    const amounts=["payment-total","payment-deposit","payment-balance"].map(id=>document.getElementById(id).textContent);
+    const approved=amounts.map(v=>/^RM\d+\.\d{2}$/.test(v)?Math.round(Number(v.slice(2))*100):NaN);
+    const payload={customer_name:nameInput.value.trim(),phone:phoneInput.value,email:emailInput.value.trim(),notes:document.getElementById("customer-note").value,voucher_code:voucherInput.value.trim().toUpperCase(),pax:Number(pax.value),terms_accepted:true,terms_version:publishedTerms.version,terms_language:publishedTerms.language};
+    submitting=true;syncHoldUI();updateDepositButton();backToCustomerBtn.disabled=true;
+    checkoutMessage.textContent=tr("Sedang menyediakan pembayaran. Jangan tutup halaman.");
+    try{
+        const fresh=await fetchQuote();
+        if(approvedKey!==quoteKey()||approvedSignature!==voucherSignature()||!priceQuote||JSON.stringify(fresh)!==JSON.stringify(priceQuote)||!holdMatches()||!agreeTerms.checked||token!==securityToken||payload.customer_name!==nameInput.value.trim()||payload.phone!==phoneInput.value||payload.email!==emailInput.value.trim()||payload.notes!==document.getElementById("customer-note").value||payload.terms_version!==publishedTerms?.version||payload.terms_language!==publishedTerms?.language){
+            priceKey="";calculatePrice();agreeTerms.checked=false;
+            checkoutMessage.textContent=holdText("Maklumat berubah. Semak semula tempahan.","Details changed. Review your booking again.");return;
         }
-        if (!response.ok || result.success !== true) {checkoutMessage.textContent = ((bookingLanguage === "en" ? tr("Tempahan tidak dapat diproses.") : result.message || tr("Tempahan tidak dapat diproses."))) + (result.retry_same_request ? tr(" Cuba semula tanpa mengubah maklumat.") : ""); return;}
-        if (![result.total_amount,result.deposit_amount,result.balance_after_deposit].every((v,i)=>validMoney(v)&&formatMoney(Number(v))===approvedAmounts[i])) { checkoutMessage.textContent=bookingLanguage==="en"?"Booking price differs. Do not pay. Contact studio.":"Harga tempahan berbeza. Jangan bayar. Hubungi studio."; return; }
-        const checkout = new URL(result.checkout_url);
-        if (checkout.protocol !== "https:" || checkout.hostname !== "gate.chip-in.asia" || checkout.port || checkout.username || checkout.password) throw new Error("Invalid checkout");
-        for (const [id,amount] of [["payment-total",result.total_amount],["payment-deposit",result.deposit_amount],["payment-balance",result.balance_after_deposit]]) {
-            if (amount != null && Number.isFinite(Number(amount))) document.getElementById(id).textContent = formatMoney(Number(amount));
+        if(payload.voucher_code){
+            const {data,error}=await supabaseClient.rpc("preview_booking_voucher",{p_code:payload.voucher_code,p_deco:deco.value.toLowerCase(),p_date:date.value,p_pax:payload.pax,p_slot_count:hasExtraSlot?2:1});
+            if(error||data?.valid!==true||!SatwoReservation.approvedMatch(data,approved)||voucherSignature()!==approvedSignature||!holdMatches()){
+                agreeTerms.checked=false;voucherApproved="";checkoutMessage.textContent=holdText("Harga voucher perlu disemak semula.","Voucher price must be reviewed again.");return;
+            }
         }
-        if (!/^[a-f0-9]{64}$/.test(result.confirmation_token || "")) throw new Error("Missing confirmation token");
-        sessionStorage.setItem("satwo_confirmation_token", result.confirmation_token);
-        checkoutMessage.textContent = tr("Sedang membawa anda ke pembayaran FPX. Jika tidak dialihkan, tekan pautan di bawah.");
-        const link = document.createElement("a"); link.href = checkout.href; link.className = "primary-button"; link.textContent = tr("Teruskan ke CHIP"); checkoutMessage.append(document.createElement("br"),link);
-        window.location.assign(checkout.href);
-    } catch {checkoutMessage.textContent = tr("Sambungan terganggu. Cuba semula tanpa mengubah maklumat.");}
-    finally {submitting = false; securityToken = ""; backToCustomerBtn.disabled = false; if (widgetId !== null) window.turnstile.reset(widgetId); updateDepositButton();}
+        holdClient.setCheckout(payload,approved);
+        await processCheckout(token);
+    }catch{
+        checkoutMessage.textContent=holdText("Sambungan terganggu. Semak status pembayaran sebelum mencuba lagi.","Connection interrupted. Check payment status before trying again.");
+    }finally{
+        submitting=false;securityToken="";if(widgetId!==null)try{window.turnstile.reset(widgetId);}catch{}
+        syncHoldUI();updateDepositButton();
+    }
 });
 
 async function loadFooterContacts(){
@@ -1443,3 +1479,289 @@ async function loadFooterContacts(){
  const items=[['whatsapp',/^\d{8,15}$/.test(phone)?'https://wa.me/'+phone:null,bookingLanguage==='en'?'WhatsApp Us':'WhatsApp Kami'],['location',safe(data.google_maps_url),bookingLanguage==='en'?'Studio Location':'Lokasi Studio'],['instagram',safe(data.instagram_url),'Instagram'],['facebook',safe(data.facebook_url),'Facebook'],['tiktok',safe(data.tiktok_url),'TikTok']];
  for(const [key,url,label] of items){if(!url||data['show_'+key]==='false')continue;const group=document.getElementById(key==='whatsapp'||key==='location'?'footer-contact':'footer-social');const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label',label);a.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+icons[key]+'</svg>';if(group.id==='footer-contact')a.append(document.createTextNode(label));group.append(a);group.hidden=false;}
 }
+
+// Private reservation integration; no backend deployment or public-booking toggle here.
+const holdPanel=document.getElementById("reservation-panel");
+const holdStatus=document.getElementById("reservation-status");
+const holdCountdown=document.getElementById("reservation-countdown");
+const holdRetry=document.getElementById("reservation-retry");
+const holdRelease=document.getElementById("reservation-release");
+let appliedDeco="",appliedDate="",recoveringExpiry=false;
+function setHoldMessage(ms,en){holdMessage=holdText(ms,en);}
+function syncHoldUI(){
+    if(!privateTestKey){holdPanel.hidden=true;return;}
+    const hold=currentHold(),pending=holdClient?.state.pending,uncertain=holdClient?.state.uncertain,locked=checkoutLocked();
+    const busy=holdBusy||submitting;
+    const blocked=selectionLocked()||busy||!holdClient||holdClient.storageFailed;
+    const remain=holdClient?.remaining()||0;
+    const active=hold?.status==="active"&&holdClient?.clockVerified;
+    const timed=holdClient?.clockVerified&&["active","converted"].includes(hold?.status);
+    holdPanel.hidden=!(busy||hold||pending||holdMessage||locked||!holdClient||holdClient?.storageFailed);
+    const statusMessage=holdMessage||(
+        busy?holdText("Sedang menyemak tempahan slot…","Checking your reservation…"):
+        locked?holdText("Semak tempahan asal. Jangan buat bayaran kedua.","Check your original booking. Do not pay twice."):
+        pending?holdText("Tempahan slot belum disahkan. Semak semula permintaan asal.","Reservation not confirmed. Retry the original request."):
+        active?holdText("Slot ditempah sementara","Session temporarily reserved"):
+        holdText("Sila pilih slot.","Select a session."));
+    if(holdStatus.textContent!==statusMessage)holdStatus.textContent=statusMessage;
+    holdCountdown.hidden=!timed;
+    const text=String(Math.floor(remain/60)).padStart(2,"0")+":"+String(remain%60).padStart(2,"0");
+    if(holdCountdown.textContent!==text) holdCountdown.textContent=text;
+    holdCountdown.classList.toggle("reservation-urgent",remain<120);
+    if(active&&!locked&&!busy&&remain<120&&!holdMessage)holdStatus.textContent=holdText("Masa untuk pembayaran hampir tamat.","Not enough time to begin payment.");
+    holdRetry.hidden=!(locked||pending||uncertain||(hold&&!holdClient.clockVerified));
+    holdRetry.disabled=busy||!holdOpsReady||!holdClient||holdClient.storageFailed;
+    holdRetry.textContent=locked?holdText("Semak / sambung pembayaran","Check / resume payment"):holdText("Semak semula","Retry verification");
+    holdRelease.hidden=!hold||locked||uncertain||!holdClient?.clockVerified||hold.status!=="active";
+    holdRelease.disabled=busy||!holdOpsReady||!holdClient||holdClient.storageFailed;
+    holdRelease.textContent=holdText("Lepaskan slot","Release session");
+    deco.disabled=blocked;date.readOnly=blocked;pax.disabled=blocked;
+    for(const el of document.querySelectorAll(".slot-button,.select-button,#add-slot-btn,#edit-first-slot"))el.disabled=blocked;
+    backToBookingBtn.disabled=busy||locked;backToCustomerBtn.disabled=busy||locked;
+    for(const el of [nameInput,phoneInput,emailInput,document.getElementById("customer-note"),voucherInput])el.readOnly=busy||locked;
+    document.getElementById("check-voucher").disabled=busy||locked;
+    agreeTerms.disabled=busy||locked||!publishedTerms;
+    updateContinueButton();updateDepositButton();
+}
+function rememberSelection(){
+    appliedDeco=deco.value;appliedDate=date.value;
+}
+function restoreSelection(){
+    deco.value=appliedDeco;date.value=appliedDate;
+}
+function resetUnreserved(){
+    time.value="";resetExtraSlot();expandFirstSlot();
+    agreeTerms.checked=false;customerStep.hidden=true;paymentStep.hidden=true;
+    updateSummary();
+}
+async function runHoldTask(work){
+    if(holdBusy||submitting||!holdOpsReady||!holdClient||holdClient.storageFailed)return;
+    holdBusy=true;holdMessage="";syncHoldUI();
+    try{await work();}
+    catch{
+        setHoldMessage("Tempahan slot belum dapat disahkan. Semak semula atau pilih slot selepas status disahkan.","Your reservation could not be verified. Retry or choose a session once its status is confirmed.");
+        if(!currentHold()&&!holdClient.state.pending)try{resetUnreserved();await generateSlots();}catch{}
+    }finally{
+        holdBusy=false;syncHoldUI();updateSummary();
+    }
+}
+async function displayActiveHold(){
+    const hold=currentHold();
+    if(!hold||hold.status!=="active")return;
+    const first=hold.slots[0];
+    if(!selectableBackdrops.has(first.deco))throw Error("SETTING_UNAVAILABLE");
+    deco.value=first.deco;date.value=first.booking_date;time.value=first.slot_time;
+    updatePaxOptions();
+    if(holdClient.state.pax && Number(holdClient.state.pax)<=Number(selectableBackdrops.get(first.deco)?.max))pax.value=String(holdClient.state.pax);
+    rememberSelection();
+    resetExtraSlot();
+    if(hold.slots[1]){
+        hasExtraSlot=true;extraSlotTime=hold.slots[1].slot_time;extraSlotContainer.hidden=false;
+        addSlotBtn.textContent=tr("− Buang Slot Tambahan");collapseFirstSlot();
+    }
+    await generateSlots();
+    updateSummary();
+}
+async function reservationCaptcha(){
+    const box=document.getElementById("reservation-captcha");box.hidden=false;
+    box.scrollIntoView({block:"nearest",behavior:"smooth"});
+    let renderId=null;
+    try{
+        for(let i=0;i<40&&!window.turnstile;i++)await new Promise(r=>setTimeout(r,250));
+        if(!window.turnstile)throw Error("CAPTCHA_UNAVAILABLE");
+        return await new Promise((resolve,reject)=>{
+            let finished=false;
+            const finish=(err,token)=>{if(finished)return;finished=true;clearTimeout(timeout);err?reject(Error(err)):resolve(token);};
+            const timeout=setTimeout(()=>finish("CAPTCHA_TIMEOUT"),120000);
+            try {renderId=window.turnstile.render(box,{
+                sitekey:"0x4AAAAAAGdlSQzwEhPiJvlj",action:"reservation",
+                callback:token=>finish(null,token),
+                "expired-callback":()=>finish("CAPTCHA_EXPIRED"),
+                "error-callback":()=>finish("CAPTCHA_FAILED"),
+                "timeout-callback":()=>finish("CAPTCHA_TIMEOUT")
+            });}catch{finish("CAPTCHA_UNAVAILABLE");}
+        });
+    }finally{
+        if(renderId!==null)try{window.turnstile.remove(renderId);}catch{}
+        box.hidden=true;box.replaceChildren();
+    }
+}
+async function createHold(slot){
+    const keepPax=Number(pax.value);
+    setHoldMessage("Sila lengkapkan pengesahan untuk menempah slot.","Complete verification to reserve the session.");syncHoldUI();
+    const token=await reservationCaptcha();
+    setHoldMessage("Sedang menempah slot…","Reserving session…");syncHoldUI();
+    const hold=await holdClient.create(slot,token);
+    if(hold.status!=="active"||holdClient.remaining()<=0){
+        if(["released","expired"].includes(hold.status)){holdClient.clear();resetUnreserved();await generateSlots();}
+        setHoldMessage("Tempahan slot asal telah tamat. Sila pilih semula.","The original reservation expired. Choose another session.");return;
+    }
+    holdClient.state.pax=keepPax;holdClient.save();
+    holdMessage="";
+    await displayActiveHold();
+}
+async function selectPrimary(slot){
+    if(selectionLocked()||!holdClient)return;
+    if(SatwoReservation.sameSlot(currentHold()?.slots[0],slot)&&currentHold()?.status==="active")return;
+    await runHoldTask(async()=>{
+        if(currentHold()){
+            await holdClient.release();
+            resetUnreserved();
+        }
+        await createHold(slot);
+    });
+}
+async function changeBookingSelection(nextDeco,nextDate){
+    if(!privateTestKey){
+        resetExtraSlot();deco.value=nextDeco;date.value=nextDate;updatePaxOptions();rememberSelection();await generateSlots();return;
+    }
+    if(selectionLocked()||!holdClient){restoreSelection();return;}
+    if(nextDeco===appliedDeco&&nextDate===appliedDate)return;
+    restoreSelection();
+    await runHoldTask(async()=>{
+        if(currentHold()) await holdClient.release();
+        resetUnreserved();
+        deco.value=nextDeco;date.value=nextDate;rememberSelection();updatePaxOptions();await generateSlots();
+    });
+}
+async function verifyHeldState(){
+    const h=await holdClient.get();
+    if(["released","expired"].includes(h.status)&&!checkoutLocked()){
+        holdClient.clear();resetUnreserved();await generateSlots();
+        setHoldMessage("Tempahan slot telah tamat atau dilepaskan. Sila pilih semula.","Reservation expired or released. Choose another session.");
+    }else if(h.status==="active"){await displayActiveHold();holdMessage="";}
+    else if(h.status==="converted"){
+        if(checkoutLocked())showCheckoutRecovery();
+        else setHoldMessage("Tempahan telah ditukar kepada booking. Hubungi studio untuk semakan.","Reservation already converted. Contact the studio for verification.");
+    }
+    return h;
+}
+async function mutateExtra(slotTime){
+    if(selectionLocked()||!currentHold()||currentHold().status!=="active")return;
+    if(slotTime&&currentHold().slots[1]?.slot_time===slotTime)return;
+    const slot=slotTime?{deco:deco.value,booking_date:date.value,slot_time:slotTime}:null;
+    await runHoldTask(async()=>{
+        try{
+            if(currentHold().slots.length===2)await holdClient.change("remove");
+            if(slot)await holdClient.change("add",slot);
+            await displayActiveHold();
+            holdMessage="";
+        }catch{
+            try{await verifyHeldState();setHoldMessage("Slot tambahan tidak dapat disahkan. Semak pilihan slot yang masih ditempah.","Additional session not confirmed. Review the sessions still reserved.");}
+            catch{throw Error("RESERVATION_CHANGE_UNVERIFIED");}
+        }
+    });
+}
+function showCheckoutRecovery(){
+    if(!checkoutLocked())return;
+    const original=holdClient.state.checkout;
+    customerStep.hidden=true;paymentStep.hidden=false;
+    for(const [i,id] of ["payment-total","payment-deposit","payment-balance"].entries())document.getElementById(id).textContent=formatMoney(original.approved[i]/100);
+    document.getElementById("payment-slots").textContent=String(currentHold()?.slots.length||1)+holdText(" sesi"," session(s)");
+    setHoldMessage("Semak tempahan asal. Jangan buat bayaran kedua.","Check your original booking. Do not pay twice.");
+    checkoutMessage.textContent=holdText("Lengkapkan pengesahan jika diperlukan, kemudian tekan Semak / sambung pembayaran.","Complete verification if needed, then select Check / resume payment.");
+    initTurnstile();syncHoldUI();
+}
+async function processCheckout(token){
+    const result=await holdClient.pay(token);
+    if(result.success!==true){
+        if(result.code==="RESERVATION_INACTIVE_VERIFIED"){
+            holdClient.clear();resetUnreserved();await generateSlots();
+            setHoldMessage("Reservation asal telah tamat tanpa ditukar kepada booking. Sila pilih slot semula.","The original reservation expired without conversion. Select another session.");
+            return;
+        }
+        if(result.code==="RESERVATION_TIME_INSUFFICIENT_VERIFIED"){
+            holdClient.state.checkout=null;holdClient.save();
+            agreeTerms.checked=false;
+            setHoldMessage("Masa untuk pembayaran tidak mencukupi. Lepaskan slot atau tunggu sehingga tamat.","Not enough time to start payment. Release the session or wait for expiry.");
+            checkoutMessage.textContent=holdMessage;return;
+        }
+        if(["TERMS_VERSION_CHANGED","TERMS_REQUIRED"].includes(result.code)){
+            // Clear the previous checkout only after confirming conversion did not occur.
+            const h=await holdClient.get();
+            if(h.status==="active"){
+                const original=holdClient.state.checkout.payload;
+                holdClient.state.checkout=null;holdClient.save();
+                await displayActiveHold();nameInput.value=original.customer_name;phoneInput.value=original.phone;emailInput.value=original.email;
+                document.getElementById("customer-note").value=original.notes;voucherInput.value=original.voucher_code;
+                customerStep.hidden=false;paymentStep.hidden=true;validateCustomerForm();
+                agreeTerms.checked=false;publishedTerms=null;await loadPublishedTerms();
+                checkoutMessage.textContent=holdText("Terma dikemas kini. Sila semak dan bersetuju semula.","Terms updated. Review and agree again.");
+                if(publishedTerms)termsDialog.showModal();
+                holdMessage="";return;
+            }
+        }
+        const review=["PAYMENT_REVIEW_REQUIRED","payment_review_required","await_payment_verification","booking_inactive","checkout_expired","insufficient_checkout_time","INSUFFICIENT_CHECKOUT_TIME","CONFIRMATION_UNAVAILABLE","PAYMENT_VERIFICATION_PENDING"].includes(result.code);
+        setHoldMessage(review?"Status pembayaran belum muktamad. Jangan bayar lagi; semak status atau hubungi studio.":"Tempahan asal masih disimpan. Semak / sambung pembayaran.",review?"Payment status is not final. Do not pay again; check status or contact the studio.":"Original booking retained. Check / resume payment.");
+        checkoutMessage.textContent=result.code==="TURNSTILE_FAILED"?holdText("Lengkapkan pengesahan baharu, kemudian tekan Semak / sambung pembayaran.","Complete a new verification, then select Check / resume payment."):holdMessage;
+        return;
+    }
+    holdClient.state.checkout.confirmation_token=result.confirmation_token;
+    holdClient.save();
+    sessionStorage.setItem("satwo_confirmation_token",result.confirmation_token);
+    if(result.payment_status==="paid"){
+        checkoutMessage.textContent=holdText("Pembayaran telah disahkan.","Payment confirmed.");
+        window.location.assign("confirmation.html");return;
+    }
+    checkoutMessage.textContent=tr("Sedang membawa anda ke pembayaran FPX. Jika tidak dialihkan, tekan pautan di bawah.");
+    const link=document.createElement("a");link.href=result.checkout_url;link.className="primary-button";link.textContent=tr("Teruskan ke CHIP");
+    checkoutMessage.append(document.createElement("br"),link);
+    window.location.assign(result.checkout_url);
+}
+holdRetry.addEventListener("click",async()=>{
+    if(!holdClient||holdBusy||submitting)return;
+    if(checkoutLocked()){
+        showCheckoutRecovery();submitting=true;syncHoldUI();checkoutMessage.textContent=tr("Sedang menyediakan pembayaran. Jangan tutup halaman.");
+        try{await processCheckout(securityToken);}
+        catch{setHoldMessage("Semakan belum selesai. Jangan bayar sekali lagi. Hubungi studio jika masalah berterusan.","Verification incomplete. Do not pay again. Contact the studio if the issue persists.");checkoutMessage.textContent=holdMessage;}
+        finally{submitting=false;securityToken="";if(widgetId!==null)try{window.turnstile.reset(widgetId);}catch{}syncHoldUI();}
+        return;
+    }
+    await runHoldTask(async()=>{
+        if(holdClient.state.pending)await createHold(holdClient.state.pending.slot);
+        else if(currentHold())await verifyHeldState();
+    });
+});
+holdRelease.addEventListener("click",()=>{
+    if(selectionLocked())return;
+    void runHoldTask(async()=>{
+        await holdClient.release();resetUnreserved();await generateSlots();
+        setHoldMessage("Slot dilepaskan. Sila pilih slot baharu.","Session released. Select another session.");
+    });
+});
+async function expireHold(){
+    if(recoveringExpiry||holdBusy||submitting||checkoutLocked()||!holdClient||!currentHold()||currentHold().status!=="active"||!holdClient.clockVerified||holdClient.remaining()>0)return;
+    recoveringExpiry=true;
+    try{await runHoldTask(async()=>{
+        await holdClient.release();resetUnreserved();await generateSlots();
+        setHoldMessage("Masa tempahan tamat. Sila pilih slot semula.","Reservation expired. Please select another session.");
+    });}finally{recoveringExpiry=false;}
+}
+async function restoreReservation(){
+    holdOpsReady=true;rememberSelection();
+    if(!privateTestKey)return;
+    if(!holdClient||holdClient.storageFailed){
+        setHoldMessage("Simpanan sesi tidak tersedia. Tempahan ujian disekat demi keselamatan.","Session storage is unavailable. Test booking is blocked for safety.");syncHoldUI();return;
+    }
+    if(checkoutLocked()){
+        try{await holdClient.get();}catch{}
+        showCheckoutRecovery();return;
+    }
+    if(holdClient.state.pending){
+        const slot=holdClient.state.pending.slot;
+        if(selectableBackdrops.has(slot.deco)){deco.value=slot.deco;date.value=slot.booking_date;rememberSelection();updatePaxOptions();await generateSlots();}
+        setHoldMessage("Permintaan slot asal belum disahkan. Tekan Semak semula.","Original reservation request is unverified. Select Retry verification.");
+    }else if(currentHold()){
+        await runHoldTask(verifyHeldState);
+    }
+    syncHoldUI();
+}
+if(privateTestKey){
+    // Block interaction until published configuration/collections are loaded and saved state is checked.
+    syncHoldUI();
+    Promise.allSettled([initialPresentation,initialConfig]).then(restoreReservation);
+    setInterval(()=>{syncHoldUI();if(!holdClient?.state.uncertain)void expireHold();},1000);
+    document.addEventListener("visibilitychange",()=>{
+        if(document.visibilityState==="visible"&&holdOpsReady&&!selectionLocked()&&currentHold()?.status==="active")void runHoldTask(verifyHeldState);
+    });
+}else holdOpsReady=true;

@@ -1326,3 +1326,21 @@ footer > span {
         min-height: 42px;
     }
 }
+
+/* Private test only: retain existing customer theme, with a compact status/countdown. */
+.reservation-panel[hidden],#reservation-captcha[hidden]{display:none!important}
+.reservation-panel{
+  position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:90;
+  width:min(calc(100% - 28px),540px);display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;
+  padding:12px 16px;background:var(--surface,#f8f5ee);color:var(--dark,#454b3b);border:1px solid var(--border,#c8c7b4);
+  box-shadow:0 5px 22px rgba(43,45,35,.16);border-radius:12px;font-size:.86rem;
+}
+.reservation-panel #reservation-status{flex:1 1 210px;line-height:1.35}
+.reservation-panel #reservation-countdown{font-size:1.35rem;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:.025em}
+.reservation-panel .reservation-actions{display:flex;gap:8px;flex-wrap:wrap}
+.reservation-panel .reservation-urgent{color:#a24432}
+.reservation-panel button{margin:0;white-space:normal}
+#reservation-captcha:not([hidden]){margin:12px 0;min-height:72px;max-width:100%;overflow:auto}
+@media(max-width:480px){.reservation-panel{bottom:10px;padding:10px 12px;gap:6px 10px;font-size:.8rem}.reservation-panel #reservation-countdown{font-size:1.2rem}}
+
+body:has(#reservation-panel:not([hidden])){padding-bottom:115px}
