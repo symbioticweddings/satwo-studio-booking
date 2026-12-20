@@ -1708,9 +1708,19 @@ function showCheckoutRecovery(){
     checkoutMessage.textContent=holdText("Lengkapkan pengesahan jika diperlukan, kemudian tekan Semak / sambung pembayaran.","Complete verification if needed, then select Check / resume payment.");
     initTurnstile();syncHoldUI();
 }
+// A known checkout with no verified time left must check the original booking,
+// never start a new payment or discard the saved checkout based on the clock alone.
+function openOriginalConfirmation(){
+    const token=holdClient?.state.checkout?.confirmation_token;
+    if(!/^[0-9a-f]{64}$/.test(token||""))return false;
+    sessionStorage.setItem("satwo_confirmation_token",token);
+    window.location.assign("confirmation.html");
+    return true;
+}
 async function processCheckout(token){
     const result=await holdClient.pay(token);
     if(result.success!==true){
+        if(["booking_inactive","checkout_expired","RESERVATION_INACTIVE_VERIFIED"].includes(result.code)&&openOriginalConfirmation())return;
         if(result.code==="RESERVATION_INACTIVE_VERIFIED"){
             holdClient.clear();resetUnreserved();await generateSlots();
             setHoldMessage("Reservation asal telah tamat tanpa ditukar kepada booking. Sila pilih slot semula.","The original reservation expired without conversion. Select another session.");
@@ -1757,6 +1767,7 @@ async function processCheckout(token){
 holdRetry.addEventListener("click",async()=>{
     if(!holdClient||holdBusy||submitting)return;
     if(checkoutLocked()){
+        if((!holdClient.clockVerified||holdClient.remaining()<=0)&&openOriginalConfirmation())return;
         showCheckoutRecovery();submitting=true;syncHoldUI();checkoutMessage.textContent=tr("Sedang menyediakan pembayaran. Jangan tutup halaman.");
         try{await processCheckout(securityToken);}
         catch{setHoldMessage("Semakan belum selesai. Jangan bayar sekali lagi. Hubungi studio jika masalah berterusan.","Verification incomplete. Do not pay again. Contact the studio if the issue persists.");checkoutMessage.textContent=holdMessage;}
