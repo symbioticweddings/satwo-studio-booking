@@ -12,7 +12,7 @@ function applyRole(a){
     activeRole=a.role;$('role').textContent='Role: '+a.role;
     document.querySelectorAll('.nav').forEach(b=>{b.hidden=!permittedPage(a.role,Number(b.dataset.page));b.style.display=b.hidden?'none':'';});
     const archive=$('archiveFilter');archive.disabled=isShooter();if(isShooter())archive.checked=false;const label=archive.closest('label');if(label){label.hidden=isShooter();label.style.display=isShooter()?'none':'';}
-    $('searchBooking').placeholder=isShooter()?(adminLanguage==='en'?'Booking ID / name':'No. tempahan / nama'):'';
+    $('searchBooking').placeholder=isShooter()?(adminLanguage==='en'?'Booking ID / name':'No. tempahan / nama'):tr('Nama, telefon, no. tempahan');
     $('bookingStatus').hidden=isShooter();
 }
 
@@ -544,27 +544,74 @@ if(i===4){run(()=>openBookingConfiguration(body,grid,language,copy));return;}if(
 async function openUserPermissions(body,grid,language,copy){
  if(!isOwner())throw Error(copy('Owner sahaja','Owner only'));
  saveNav(8,'users');if(body.querySelector('.users-permission-panel'))return;
- grid.hidden=true;language.style.display='none';
+ grid.hidden=true;language.hidden=true;
  const panel=sh_se('section','',body,'general-settings users-permission-panel');
- const back=sh_se('button',copy('‹ Kembali ke tetapan','‹ Back to settings'),panel,'general-back');back.type='button';back.onclick=()=>{panel.remove();grid.hidden=false;saveNav(8);};
+ const back=sh_se('button',copy('‹ Kembali ke tetapan','‹ Back to settings'),panel,'general-back');back.type='button';back.onclick=()=>{panel.remove();grid.hidden=false;language.hidden=false;saveNav(8);};
  sh_se('h2',copy('Pengguna & akses','Users & Permissions'),panel);
- sh_se('p',copy('Urus akses untuk maksimum dua Owner aktif, Admin dan Shooter. Akaun login baharu perlu dicipta atau di-invite dalam Supabase Authentication dahulu.','Manage access for up to two active Owners, Admins and Shooters. Create or invite new login accounts in Supabase Authentication first.'),panel);
- const status=sh_se('p','',panel);status.setAttribute('role','status');
- const list=sh_se('div','',panel,'tableScroll');
- const form=sh_se('form','',panel,'shooter-form');
- sh_se('h3',copy('Tambah atau ubah akses','Add or edit access'),form);
- const email=sh_sf(form,copy('E-mel akaun','Account email'),'','email');email.required=true;email.maxLength=254;
- const role=sh_se('select','',sh_se('label',copy('Role','Role'),form));for(const r of ['owner','admin','shooter'])sh_se('option',r[0].toUpperCase()+r.slice(1),role).value=r;role.value='shooter';
- const enabled=sh_sf(form,copy('Akses aktif','Active access'),'','checkbox');enabled.checked=true;
- const submit=sh_se('button',copy('Simpan akses','Save access'),form);submit.type='submit';
+ sh_se('p',copy('Jemput pengguna dan urus akses di sini. Maksimum dua Owner aktif.','Invite users and manage their access here. Up to two active Owners.'),panel,'users-intro');
+ const status=sh_se('p','',panel,'users-status');status.setAttribute('role','status');
+ const list=sh_se('div','',panel,'tableScroll users-table');
+ const invite=sh_se('form','',panel,'users-form');
+ sh_se('h3',copy('Jemput pengguna','Invite user'),invite);
+ const fields=sh_se('div','',invite,'users-fields');
+ const inviteEmail=sh_sf(fields,copy('E-mel pengguna','User email'),'','email');inviteEmail.required=true;inviteEmail.maxLength=254;inviteEmail.autocomplete='off';
+ function roleField(parent){const sel=sh_se('select','',sh_se('label','Role',parent));for(const [r,title] of [['owner','Owner'],['admin','Admin'],['shooter','Shooter']]){const option=sh_se('option','',sel);option.textContent=title;option.value=r;}sel.value='shooter';return sel;}
+ const inviteRole=roleField(fields);
+ const buttons=sh_se('div','',invite,'users-buttons');
+ const linkBtn=sh_se('button',copy('Jana pautan jemputan','Create invite link'),buttons);linkBtn.type='submit';linkBtn.value='link';
+ const emailBtn=sh_se('button',copy('Hantar emel jemputan','Send email invite'),buttons,'secondary');emailBtn.type='submit';emailBtn.value='email';
+ sh_se('p',copy('Kongsi pautan secara peribadi, atau hantar emel jika penghantaran SMTP telah disediakan.','Share the link privately, or send email if SMTP delivery is configured.'),invite,'users-hint');
+ const linkBox=sh_se('div','',panel,'users-link');linkBox.hidden=true;
+ const linkTitle=sh_se('strong','',linkBox);
+ const linkField=sh_se('input','',linkBox);linkField.type='text';linkField.readOnly=true;linkField.autocomplete='off';linkField.setAttribute('aria-label',copy('Pautan jemputan','Invitation link'));
+ const copyLink=sh_se('button',copy('Salin pautan','Copy link'),linkBox,'secondary');copyLink.type='button';
+ copyLink.onclick=async()=>{if(!linkField.value)return;try{await navigator.clipboard.writeText(linkField.value);status.textContent=copy('Pautan disalin. Kongsi hanya dengan pengguna yang dijemput.','Link copied. Share only with the invited user.');}catch{linkField.focus();linkField.select();status.textContent=copy('Tekan Ctrl+C untuk salin pautan.','Press Ctrl+C to copy the link.');}};
+ sh_se('p',copy('Pautan ini ialah akses sekali guna. Jangan kongsi dalam group atau secara awam.','This is a one-time sign-in link. Never share it publicly or in a group.'),linkBox,'users-hint');
+ const editToggle=sh_se('button',copy('Urus akaun sedia ada','Manage existing account'),panel,'secondary users-edit-toggle');editToggle.type='button';
+ const edit=sh_se('form','',panel,'users-form');edit.hidden=true;
+ sh_se('h3',copy('Ubah atau beri akses','Edit or grant access'),edit);
+ const editFields=sh_se('div','',edit,'users-fields users-edit-fields');
+ const email=sh_sf(editFields,copy('E-mel akaun sedia ada','Existing account email'),'','email');email.required=true;email.maxLength=254;
+ const role=roleField(editFields);
+ const enabledLabel=sh_se('label',copy('Akses aktif','Active access'),editFields,'users-check');const enabled=sh_se('input','',enabledLabel);enabled.type='checkbox';enabled.checked=true;
+ const submit=sh_se('button',copy('Simpan akses','Save access'),edit);submit.type='submit';
+ editToggle.onclick=()=>{edit.hidden=!edit.hidden;if(!edit.hidden)email.focus();};
+ function clearLink(){linkField.value='';linkBox.hidden=true;}
  async function refresh(){
   const rows=await frameRpc('satwo_list_user_access');if(!panel.isConnected)return;if(!Array.isArray(rows))throw Error('Invalid access response');
-  table(list,[copy('E-mel','Email'),'Role',copy('Status','Status'),copy('Tindakan','Action')],rows.map(r=>[r.email+(r.is_self?copy(' (Anda)',' (You)'):''),r.role,r.is_active?copy('Aktif','Active'):copy('Tidak aktif','Inactive'),'']));
-  list.querySelectorAll('tbody tr').forEach((tr,i)=>{const row=rows[i];if(!row.is_self)sh_sb(tr.lastElementChild,'Edit',async()=>{email.value=row.email;role.value=row.role;enabled.checked=row.is_active;email.focus();});});
+  const roleLabel={owner:'Owner',admin:'Admin',shooter:'Shooter'};
+  const state=r=>!r.is_active?copy('Tidak aktif','Inactive'):r.invite_pending?copy('Menunggu jemputan','Invitation pending'):!r.email_confirmed?copy('Belum sah','Not verified'):copy('Aktif','Active');
+  table(list,[copy('E-mel','Email'),'Role',copy('Status','Status'),copy('Tindakan','Action')],rows.map(r=>[r.email+(r.is_self?copy(' (Anda)',' (You)'):''),roleLabel[r.role]||r.role,state(r),'']));
+  list.querySelectorAll('tbody tr').forEach((tr,i)=>{
+   const row=rows[i];if(row.is_self)return;
+   const cell=tr.lastElementChild;
+   sh_sb(cell,'Edit',async()=>{edit.hidden=false;email.value=row.email;role.value=row.role;enabled.checked=row.is_active;email.focus();});
+   if(row.is_active&&row.invite_pending){
+    sh_sb(cell,copy('Pautan baharu','New invite link'),async()=>{if(confirm(copy('Jana pautan baharu? Pautan lama tidak lagi boleh digunakan.','Create a new link? The previous link may no longer work.')))await performInvite(row.email,row.role,'resend','link');});
+    sh_sb(cell,copy('Hantar semula emel','Resend email'),async()=>{if(confirm(copy('Hantar semula emel jemputan?','Resend invitation email?')))await performInvite(row.email,row.role,'resend','email');});
+   }
+  });
  }
- form.onsubmit=e=>{e.preventDefault();if(busy||!form.reportValidity())return;void run(async()=>{
-  status.textContent=copy('Menyimpan akses…','Saving access…');
-  try{const r=await frameRpc('satwo_set_user_access',{p_email:email.value.trim(),p_role:role.value,p_active:enabled.checked});if(r?.success!==true)throw Error('Access update not verified');await refresh();status.textContent=copy('Akses berjaya dikemas kini.','Access updated.');email.value='';role.value='shooter';enabled.checked=true;}
+ async function performInvite(target,chosenRole,action,delivery){
+  const normalized=target.trim().toLowerCase();clearLink();status.textContent=copy('Memproses jemputan…','Preparing invitation…');
+  try{
+   const {data,error}=await db.functions.invoke('admin-invite-user',{body:{email:normalized,role:chosenRole,action,delivery}});
+   if(error){let detail;try{detail=await error.context?.json();}catch{}throw Error(detail?.error||copy('Jemputan gagal. Semak senarai sebelum cuba semula.','Invitation failed. Review the list before retrying.'));}
+   if(data?.success!==true)throw Error(copy('Jemputan tidak dapat disahkan.','Invitation not verified.'));
+   if(delivery==='link'){
+    const u=new URL(data.link);if(u.origin!=='https://satwostudio.com'||u.pathname!=='/staff-setup.html'||!/^#invite=[A-Za-z0-9_-]{20,256}$/.test(u.hash)||u.search)throw Error('Invalid invitation link');
+    linkTitle.textContent=copy('Pautan untuk ','Invite link for ')+normalized;
+    linkField.value=u.href;linkBox.hidden=false;linkField.focus();
+   }
+   inviteEmail.value='';inviteRole.value='shooter';
+   status.textContent=delivery==='link'?copy('Jemputan dan akses disediakan. Salin pautan di bawah.','Invitation and access created. Copy the link below.'):copy('Permintaan emel diterima. Semak peti masuk penerima.','Email request accepted. Check the recipient inbox.');
+   try{await refresh();}catch{status.textContent+=copy(' Muat semula untuk melihat status.',' Refresh to see the status.');}
+  }catch(err){status.textContent=err.message;try{await refresh();}catch{}}
+ }
+ invite.onsubmit=e=>{e.preventDefault();if(busy||!invite.reportValidity())return;const delivery=e.submitter?.value==='email'?'email':'link';if(inviteRole.value==='owner'&&!confirm(copy('Berikan akses penuh Owner termasuk urusan pengguna?','Grant full Owner access, including user management?')))return;void run(()=>performInvite(inviteEmail.value,inviteRole.value,'invite',delivery));};
+ edit.onsubmit=e=>{e.preventDefault();if(busy||!edit.reportValidity())return;if(!confirm(copy('Sahkan perubahan akses akaun ini?','Confirm this account access change?')))return;void run(async()=>{
+  status.textContent=copy('Menyimpan akses…','Saving access…');clearLink();
+  try{const r=await frameRpc('satwo_set_user_access',{p_email:email.value.trim(),p_role:role.value,p_active:enabled.checked});if(r?.success!==true)throw Error('Access update not verified');await refresh();status.textContent=copy('Akses berjaya dikemas kini.','Access updated.');email.value='';role.value='shooter';enabled.checked=true;edit.hidden=true;}
   catch(err){status.textContent=err.message;}
  });};
  try{await refresh();}catch(err){status.textContent=err.message;}
