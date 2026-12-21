@@ -82,6 +82,7 @@ const bookingCopy = {
   "Tempahan hanya disahkan setelah pembayaran deposit berjaya diterima.": "Your booking is confirmed only after successful deposit payment.",
   "Saya telah membaca, memahami dan bersetuju dengan": "I have read, understood and agree to the",
   "Terma & Syarat Tempahan.": "Booking Terms & Conditions.",
+  "FPX sahaja. Masa 15 minit bermula selepas slot disahkan. Selesaikan pembayaran sebelum masa tamat.": "FPX only. The 15-minute window starts after session confirmation. Complete payment before it expires.",
   "Mod ujian. FPX sahaja. Masa 15 minit bermula selepas slot disahkan. Selesaikan pembayaran sebelum masa tamat.": "Test mode. FPX only. The 15-minute window starts after session confirmation. Complete payment before it expires.",
   "Bayar Deposit": "Pay Deposit",
   "Terma & Syarat Tempahan": "Booking Terms & Conditions",
@@ -464,7 +465,7 @@ async function loadPublishedCollections() {
             const fallbackMax = {klasik:25,minimal:15,'modern-century-3f559f43':15};
             const max = Number(config?.max_pax ?? fallbackMax[id]);
             const validConfig = config?.id === id && Number.isSafeInteger(max) && max > 0 && max <= 1000 && validBackdropTiming(config);
-            if (validConfig && (privateTestKey || Object.hasOwn(legacy,id))) {
+            if (validConfig && max <= 25 && !item.coming_soon && (bookingFlowEnabled || Object.hasOwn(legacy,id))) {
                 selectableBackdrops.set(id,{name,max,config});
                 deco.add(new Option(name,id));
                 const button = node('button','select-button',(en?'Select ':'Pilih ')+name);
@@ -501,34 +502,39 @@ const initialPresentation = loadBookingLanguage().then(()=>Promise.allSettled([l
 
 // Temporary private testing access. Key stays in memory only.
 let privateTestKey = "";
-if (new URLSearchParams(location.search).get("private-test") === "1") {
+const privateTestRequested = new URLSearchParams(location.search).get("private-test") === "1";
+if (privateTestRequested) {
     const entered = window.prompt("Private testing sa'two studio — masukkan private test key:");
     if (entered && /^[a-f0-9]{64}$/i.test(entered.trim())) {
         privateTestKey = entered.trim();
     }
 }
 
+const bookingFlowEnabled = !privateTestRequested || !!privateTestKey;
+const bookingMode = privateTestKey ? "test" : "live";
+const bookingHeaders = () => ({"Content-Type":"application/json",...(privateTestKey?{"x-private-test-key":privateTestKey}:{})});
+if(privateTestKey) document.querySelector(".payment-note").textContent="Mod ujian. FPX sahaja. Masa 15 minit bermula selepas slot disahkan. Selesaikan pembayaran sebelum masa tamat.";
 // The passkey is never stored. Reservation and original checkout recovery data
 // remain in this tab's sessionStorage, not in localStorage or the URL.
 let holdClient = null, holdOpsReady = false, holdBusy = false, holdMessage = "";
 const holdText = (ms,en) => bookingLanguage === "en" ? en : ms;
 async function reservationRequest(body){
-    if (!privateTestKey) throw Error("PRIVATE_TEST_REQUIRED");
+    if (!bookingFlowEnabled) throw Error("PRIVATE_TEST_REQUIRED");
     const r = await fetch(BOOKING_GATEWAY_URL, {
-        method:"POST",headers:{"Content-Type":"application/json","x-private-test-key":privateTestKey},
+        method:"POST",headers:bookingHeaders(),
         body:JSON.stringify(body),signal:AbortSignal.timeout(45000)
     });
     const data = await r.json();
     if(!data || typeof data.success !== "boolean" || (data.success && (!r.ok || r.headers.get("X-Satwo-Gateway")!=="verified"))) throw Error("UNVERIFIED_RESPONSE");
     return data;
 }
-if(privateTestKey) {
-    try {holdClient = new SatwoReservation.ReservationClient({storage:sessionStorage,crypto,request:reservationRequest});}
+if(bookingFlowEnabled) {
+    try {holdClient = new SatwoReservation.ReservationClient({storage:sessionStorage,crypto,request:reservationRequest,mode:bookingMode});}
     catch {holdClient = null;}
 }
 function currentHold(){return holdClient?.state.hold;}
 function checkoutLocked(){return Boolean(holdClient?.state.checkout);}
-function selectionLocked(){return holdBusy || checkoutLocked() || !!holdClient?.state.uncertain || !!holdClient?.state.pending || !!holdClient?.state.intent || (!!currentHold() && (!holdClient?.clockVerified || currentHold().status==="converted")) || (!!privateTestKey && !holdOpsReady);}
+function selectionLocked(){return holdBusy || checkoutLocked() || !!holdClient?.state.uncertain || !!holdClient?.state.pending || !!holdClient?.state.intent || (!!currentHold() && (!holdClient?.clockVerified || currentHold().status==="converted")) || (bookingFlowEnabled && !holdOpsReady);}
 function holdMatches(){
     const h=currentHold();
     if(!holdClient||!holdOpsReady||holdBusy||holdClient.storageFailed||holdClient.state.uncertain||holdClient.state.pending||holdClient.state.intent||!h||h.status!=="active"||holdClient.remaining()<=0)return false;
@@ -537,12 +543,13 @@ function holdMatches(){
         s.length===(hasExtraSlot?2:1)&&(!hasExtraSlot||s[1]?.slot_time===extraSlotTime);
 }
 
-async function privateAvailability(decoValue, dateValue) {
+async function gatewayAvailability(decoValue, dateValue) {
+    if(!bookingFlowEnabled) return {data:[],error:null};
     try {
         const response = await fetch(BOOKING_GATEWAY_URL, {
             method: "POST",
-            headers: {"Content-Type": "application/json", "x-private-test-key": privateTestKey},
-            body: JSON.stringify({action: "private_availability", deco: decoValue, date: dateValue}),
+            headers: bookingHeaders(),
+            body: JSON.stringify({action: privateTestKey?"private_availability":"public_availability", deco: decoValue, date: dateValue}),
             signal: AbortSignal.timeout(15000)
         });
         const result = await response.json();
@@ -654,7 +661,7 @@ addSlotBtn.addEventListener("click", async () => {
   }
 
   if (hasExtraSlot) {
-    if(privateTestKey && currentHold()?.slots.length === 2) {
+    if(bookingFlowEnabled && currentHold()?.slots.length === 2) {
         await mutateExtra(null);
         return;
     }
@@ -804,7 +811,7 @@ function generateExtraTimeSlots() {
 
     button.addEventListener("click", async () => {
       if(selectionLocked()) return;
-      if(privateTestKey&&currentHold()){await mutateExtra(slotTime);return;}
+      if(bookingFlowEnabled&&currentHold()){await mutateExtra(slotTime);return;}
       extraTimeSlots.querySelectorAll(".slot-button").forEach(item => {
         item.classList.remove("active");
         item.setAttribute("aria-pressed", "false");
@@ -903,11 +910,8 @@ async function generateSlots() {
     }
 timeSlots.textContent = tr("Sedang menyemak slot...");
 
-const { data: fetchedAvailable, error: availabilityError } = privateTestKey
-    ? await privateAvailability(deco.value.toLowerCase(), date.value)
-    : await supabaseClient.rpc("get_available_slots", {
-        p_deco: deco.value.toLowerCase(), p_date: date.value
-    });
+const { data: fetchedAvailable, error: availabilityError } =
+    await gatewayAvailability(deco.value.toLowerCase(), date.value);
 if (requestId !== slotRequestId) return;
 const owned = currentHold()?.status==="active" ? currentHold().slots.filter(s=>s.deco===deco.value&&s.booking_date===date.value) : [];
 const available = [...(Array.isArray(fetchedAvailable)&&!availabilityError?fetchedAvailable:[]),...owned];
@@ -962,7 +966,7 @@ for (const value of [...new Set(available.map(x => String(x.slot_time).slice(0,5
     button.classList.toggle("active",time.value===value);
     button.onclick = async () => {
         if(selectionLocked())return;
-        if(privateTestKey){await selectPrimary({deco:deco.value,booking_date:date.value,slot_time:value});return;}
+        if(bookingFlowEnabled){await selectPrimary({deco:deco.value,booking_date:date.value,slot_time:value});return;}
         grid.querySelectorAll("button").forEach(b => {b.classList.toggle("active", b === button); b.setAttribute("aria-pressed", String(b === button));});
         time.value = value;
         if (hasExtraSlot) generateExtraTimeSlots();
@@ -1151,7 +1155,7 @@ function renderBookingNotes(selected) {
   document.getElementById('children-policy-note').textContent = child.startsWith('*') ? child : '*' + child;
 }
 pax.addEventListener("change", () => {
-    if(privateTestKey&&holdClient&&currentHold()?.status==="active"&&!selectionLocked()){
+    if(bookingFlowEnabled&&holdClient&&currentHold()?.status==="active"&&!selectionLocked()){
         try{holdClient.state.pax=Number(pax.value);holdClient.save();}
         catch{holdMessage=holdText("Simpanan sesi tidak tersedia.","Session storage unavailable.");}
     }
@@ -1188,7 +1192,7 @@ function updateContinueButton() {
         Math.min(selectableBackdrops.get(deco.value)?.max ?? 0, secondSlotReady ? Infinity : 15);
 
     const ready =
-        !!privateTestKey && (holdMatches() || draftReady()) && !checkoutLocked() &&
+        bookingFlowEnabled && (holdMatches() || draftReady()) && !checkoutLocked() &&
         quoteEligible() && !!priceQuote && priceKey === quoteKey() &&
         selectableBackdrops.has(deco.value) &&
         !!deco.value &&
@@ -1204,7 +1208,7 @@ function updateContinueButton() {
 
 // Slot clicks are provisional. Only an explicit confirmation may start a hold.
 function draftReady(){
-    return !!privateTestKey && !!holdClient && holdOpsReady && !holdClient.storageFailed &&
+    return bookingFlowEnabled && !!holdClient && holdOpsReady && !holdClient.storageFailed &&
         !currentHold() && !selectionLocked();
 }
 function showCustomerStep(){
@@ -1512,7 +1516,7 @@ async function loadFooterContacts(){
  for(const [key,url,label] of items){if(!url||data['show_'+key]==='false')continue;const group=document.getElementById(key==='whatsapp'||key==='location'?'footer-contact':'footer-social');const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label',label);a.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+icons[key]+'</svg>';if(group.id==='footer-contact')a.append(document.createTextNode(label));group.append(a);group.hidden=false;}
 }
 
-// Private reservation integration; no backend deployment or public-booking toggle here.
+// Reservation integration for both modes. The backend controls access.
 const holdPanel=document.getElementById("reservation-panel");
 const holdStatus=document.getElementById("reservation-status");
 const holdCountdown=document.getElementById("reservation-countdown");
@@ -1521,7 +1525,7 @@ const holdRelease=document.getElementById("reservation-release");
 let appliedDeco="",appliedDate="",recoveringExpiry=false;
 function setHoldMessage(ms,en){holdMessage=holdText(ms,en);}
 function syncHoldUI(){
-    if(!privateTestKey){holdPanel.hidden=true;return;}
+    if(!bookingFlowEnabled){holdPanel.hidden=true;return;}
     const hold=currentHold(),pending=holdClient?.state.pending,intent=holdClient?.state.intent,uncertain=holdClient?.state.uncertain,locked=checkoutLocked();
     const busy=holdBusy||submitting;
     const blocked=selectionLocked()||busy||!holdClient||holdClient.storageFailed;
@@ -1690,7 +1694,7 @@ async function selectPrimary(slot){
     });
 }
 async function changeBookingSelection(nextDeco,nextDate){
-    if(!privateTestKey){
+    if(!bookingFlowEnabled){
         resetExtraSlot();deco.value=nextDeco;date.value=nextDate;updatePaxOptions();rememberSelection();await generateSlots();return;
     }
     if(selectionLocked()||!holdClient){restoreSelection();return;}
@@ -1838,9 +1842,9 @@ async function expireHold(){
 }
 async function restoreReservation(){
     holdOpsReady=true;rememberSelection();
-    if(!privateTestKey)return;
+    if(!bookingFlowEnabled)return;
     if(!holdClient||holdClient.storageFailed){
-        setHoldMessage("Simpanan sesi tidak tersedia. Tempahan ujian disekat demi keselamatan.","Session storage is unavailable. Test booking is blocked for safety.");syncHoldUI();return;
+        setHoldMessage("Simpanan sesi tidak tersedia. Tempahan disekat demi keselamatan.","Session storage is unavailable. Booking is blocked for safety.");syncHoldUI();return;
     }
     if(checkoutLocked()){
         try{await holdClient.get();}catch{}
@@ -1921,7 +1925,7 @@ reservationConfirm.addEventListener("click",async()=>{
     await runHoldTask(()=>reserveConfirmedSelection(draft.selection));
     if(holdMatches())showCustomerStep();
 });
-if(privateTestKey){
+if(bookingFlowEnabled){
     // Block interaction until published configuration/collections are loaded and saved state is checked.
     syncHoldUI();
     Promise.allSettled([initialPresentation,initialConfig]).then(restoreReservation);

@@ -1,7 +1,8 @@
-/* sa'two studio. Private reservation API client. No public rollout. */
+/* sa'two studio. Mode-separated reservation API client. */
 (function(root) {
 "use strict";
 const STORE = "satwo:reservation-private:v1";
+const PUBLIC_STORE = "satwo:reservation-public:v1";
 const HEX = /^[a-f0-9]{64}$/;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const ID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -59,12 +60,14 @@ function parseReservation(data,prior=null){
   return {id:data.reservation_id,token,status:data.status,expiry,server,slots};
 }
 class ReservationClient {
-  constructor({storage,crypto,request,now=()=>performance.now()}){
+  constructor({storage,crypto,request,mode="test",now=()=>performance.now()}){
+    if(!["test","live"].includes(mode)) throw Error("INVALID_BOOKING_MODE");
+    this.mode=mode;this.store=mode==="test"?STORE:PUBLIC_STORE;
     this.storage=storage;this.crypto=crypto;this.request=request;this.now=now;this.clockEnd=0;this.clockVerified=false;
     this.state={credential:null,pending:null,hold:null,checkout:null,intent:null,pax:null,uncertain:false};
     this.storageFailed=false;
     try{
-      const raw=storage.getItem(STORE);
+      const raw=storage.getItem(this.store);
       if(raw){
         const s=JSON.parse(raw);
         if(!HEX.test(s.credential||"") || (s.intent&&(!validSelection(s.intent)||!["reserving","releasing"].includes(s.intent.phase))) || (s.pending&&(!UUID.test(s.pending.id)||!validSlot(s.pending.slot))) || (s.hold&&(!ID.test(s.hold.id)||!HEX.test(s.hold.token)||!Array.isArray(s.hold.slots)||!s.hold.slots.every(validSlot))) || (s.checkout&&(!s.hold||!UUID.test(s.checkout.payload?.idempotency_key)||!Array.isArray(s.checkout.approved)||s.checkout.approved.length!==3))) throw Error("INVALID_SAVED_STATE");
@@ -74,7 +77,7 @@ class ReservationClient {
   }
   save(){
     if(this.storageFailed) throw Error("SESSION_STORAGE_UNAVAILABLE");
-    try {this.storage.setItem(STORE,JSON.stringify(this.state));}
+    try {this.storage.setItem(this.store,JSON.stringify(this.state));}
     catch{this.storageFailed=true;throw Error("SESSION_STORAGE_UNAVAILABLE");}
   }
   clear(){
@@ -92,6 +95,7 @@ class ReservationClient {
     return this.clockVerified?Math.max(0,Math.ceil((this.clockEnd-this.now())/1000)):0;
   }
   update(data,started){
+    if(typeof data.is_private_test==="boolean" && data.is_private_test!==(this.mode==="test"))throw Error("RESERVATION_MODE_MISMATCH");
     const hold=parseReservation(data,this.state.hold);
     this.clockEnd=started+Math.max(0,hold.expiry-hold.server);this.clockVerified=true;
     this.state.hold=hold;this.state.pending=null;this.state.uncertain=false;this.save();
@@ -110,7 +114,7 @@ class ReservationClient {
       if(data.success!==true) {
         // Only a first, explicit rejection can safely discard the creation request.
         // A recovered/uncertain request retains its original identity.
-        if(!wasPending&&["RESERVATION_UNAVAILABLE","INVALID_RESERVATION_REQUEST","RATE_LIMIT","TURNSTILE_FAILED","TURNSTILE_UNAVAILABLE","RESERVATION_SECURITY_PENDING","RATE_LIMIT_UNAVAILABLE","RESERVATION_REQUIRED"].includes(data.code)){this.state.pending=null;this.save();}
+        if(!wasPending&&["RESERVATION_UNAVAILABLE","INVALID_RESERVATION_REQUEST","RATE_LIMIT","TURNSTILE_FAILED","TURNSTILE_UNAVAILABLE","RESERVATION_SECURITY_PENDING","PUBLIC_BOOKING_CLOSED","RATE_LIMIT_UNAVAILABLE","RESERVATION_REQUIRED"].includes(data.code)){this.state.pending=null;this.save();}
         throw Error(data.code||"RESERVATION_UNAVAILABLE");
       }
       const hold=parseReservation(data);
@@ -215,12 +219,12 @@ class ReservationClient {
     if(action==="convert"&&!token)return {success:false,code:"TURNSTILE_FAILED"};
     const result=await this.request({action,...this.auth(),...pending.payload,...(token?{turnstile_token:token}:{})});
     if(result.success!==true) return result;
-    if(!approvedMatch(result,pending.approved)||!HEX.test(result.confirmation_token||"")||result.reservation_id!==hold.id||result.mode!=="test")throw Error("PAYMENT_RESPONSE_UNVERIFIED");
+    if(!approvedMatch(result,pending.approved)||!HEX.test(result.confirmation_token||"")||result.reservation_id!==hold.id||result.mode!==this.mode)throw Error("PAYMENT_RESPONSE_UNVERIFIED");
     if(result.payment_status==="paid"&&result.payment_confirmed===true)return {...result,checkout_url:null};
     if(result.payment_status==="pending"&&result.can_resume_checkout===true&&Date.parse(result.payment_expires_at)>Date.parse(result.server_time)&&Date.parse(result.payment_expires_at)===hold.expiry&&Date.parse(result.payment_expires_at)-Date.parse(result.server_time)>0&&this.remaining()>0)return {...result,checkout_url:checkoutUrl(result.checkout_url)};
     throw Error("PAYMENT_RESPONSE_UNVERIFIED");
   }
 }
-const api={ReservationClient,STORE,validSlot,sameSlot,validSelection,sameSelection,matchesSelection,parseReservation,approvedMatch,checkoutUrl};
+const api={ReservationClient,STORE,PUBLIC_STORE,validSlot,sameSlot,validSelection,sameSelection,matchesSelection,parseReservation,approvedMatch,checkoutUrl};
 if(typeof module==="object"&&module.exports)module.exports=api;else root.SatwoReservation=api;
 })(typeof window!=="undefined"?window:this);
