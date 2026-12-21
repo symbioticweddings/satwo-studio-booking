@@ -688,3 +688,6 @@ html[data-admin-theme=dark] .dashboard #dashChart svg polygon{fill:#3c4935}
 html[data-admin-theme=dark] .dashboard #dashChart svg :is(polyline,circle){stroke:var(--olive)}
 html[data-admin-theme=dark] .dashboard #dashChart svg circle{fill:var(--surface)}
 html[data-admin-theme=dark] .dashboard article tbody tr:hover{background:var(--soft)}
+
+/* Dark mode: keep the account role readable. */
+html[data-admin-theme=dark] .dashboard #role{background:#343a31;color:#eceee5;border:1px solid #434a3e;}
