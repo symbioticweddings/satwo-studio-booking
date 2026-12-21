@@ -25,3 +25,6 @@ body.dashboard .sat-mobile-bar button[aria-pressed=true],body.dashboard .sat-mob
 body.dashboard .sat-mobile-bar svg{width:22px;height:22px;flex:none}
 body.dashboard .sat-mobile-bar button:focus-visible{outline:2px solid var(--olive)}
 }
+
+.sat-mobile-back{display:none}
+@media(max-width:760px){body.dashboard .sat-mobile-back:not([hidden]){display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 12px;margin:0 0 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);font-size:13px} .sat-mobile-back svg{width:20px;height:20px} body.dashboard .sat-mobile-back[hidden]{display:none!important}}
