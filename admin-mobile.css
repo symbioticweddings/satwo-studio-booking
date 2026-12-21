@@ -26,5 +26,23 @@ body.dashboard .sat-mobile-bar svg{width:22px;height:22px;flex:none}
 body.dashboard .sat-mobile-bar button:focus-visible{outline:2px solid var(--olive)}
 }
 
-.sat-mobile-back{display:none}
-@media(max-width:760px){body.dashboard .sat-mobile-back:not([hidden]){display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 12px;margin:0 0 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);font-size:13px} .sat-mobile-back svg{width:20px;height:20px} body.dashboard .sat-mobile-back[hidden]{display:none!important}}
+/* PWA 2.1: Appearance preview only. Keep saved font settings untouched. */
+@media(max-width:760px){
+.dashboard #languageSettingsBody:has(.appearance-editor){padding:12px;min-width:0}
+.dashboard #languageSettingsBody .appearance-layout{gap:12px}
+.dashboard #languageSettingsBody .appearance-layout>.appearance-card{padding:12px;min-width:0;border-color:var(--line)}
+.dashboard #languageSettingsBody .appearance-mock{container-type:inline-size;width:100%;min-width:0}
+.dashboard .appearance-mock :is(h2,p,strong,small,span,.appearance-sample-card){--sat-preview-font-limit:clamp(12px,4.5cqw,16px)}
+.dashboard .appearance-mock .appearance-hero>h2{--sat-preview-font-limit:clamp(18px,8.5cqw,40px);line-height:1.25;letter-spacing:-.025em;max-width:100%;text-wrap:balance;word-break:normal;overflow-wrap:break-word}
+.dashboard .appearance-mock .appearance-sample>strong{--sat-preview-font-limit:clamp(16px,6.5cqw,28px);line-height:1.3}
+.dashboard .appearance-mock :is(.appearance-hero>small,.appearance-sample>small,.appearance-content-footer>small){--sat-preview-font-limit:12px;letter-spacing:.07em}
+.dashboard .appearance-mock .appearance-hero{padding:26px 12px;min-height:0;gap:12px}
+.dashboard .appearance-mock .appearance-sample{padding:22px 12px;gap:10px}
+.dashboard .appearance-mock .appearance-content-header{gap:8px;padding:12px;flex-wrap:wrap}
+.dashboard .appearance-mock .appearance-content-header :is(strong,span){--sat-preview-font-limit:clamp(10px,4cqw,14px);min-width:0}
+.dashboard .appearance-mock .appearance-cta{--sat-preview-font-limit:14px;margin:2px auto 0;padding:9px 12px}
+.dashboard .appearance-mock .appearance-content-footer{padding:14px 12px}
+html[data-admin-theme=dark] .dashboard #languageSettingsBody .appearance-editor .general-back{color:var(--ink);border-color:var(--line)}
+/* The customer mock must show its own selected palette, not the admin dark theme. */
+html[data-admin-theme=dark] .dashboard #languageSettingsBody .appearance-mock :is(h2,p,strong,small){color:inherit}
+}
