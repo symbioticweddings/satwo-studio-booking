@@ -71,7 +71,7 @@ for(const root of document.querySelectorAll('.nav,#overview,#logout,#bookingsPan
 function applyAdminLanguage(value){adminLanguage=value==='en'?'en':'ms';document.documentElement.lang=adminLanguage;$('searchBooking').placeholder=tr('Nama, telefon, no. tempahan');for(const [node,key] of staticLanguageNodes)if(node.isConnected)node.nodeValue=tr(key)+(key.endsWith('·')?' ':'');}
 
 const pages=['Dashboard','Tempahan','Jadual & Slot','Pembayaran','Shooter & Staff','Tempahan Frame','Voucher & Promosi','Laporan','Tetapan Studio','Penghantaran Gambar'];
-function navigate(i){if(!permittedPage(activeRole,i))throw Error('Access denied');saveNav(i);clearLanguageSettings();clearReport();$('pageTitle').textContent=i===0?(isShooter()?(adminLanguage==='en'?'Welcome, Shooter':'Selamat datang, Shooter'):tr('Selamat datang, Admin')):tr(pages[i]);$('moduleTitle').textContent=tr(pages[i]);$('overview').hidden=i!==0;$('module').hidden=i<7||i===9;$('photoPanel').hidden=i!==9;if(i!==9)$('photoPanel').replaceChildren();$('module').querySelector('p').hidden=i===7;$('voucherPanel').hidden=i!==6;if(i!==6)clearVouchers();$('framePanel').hidden=i!==5;if(i!==5)clearFrames();$('shooterPanel').hidden=i!==4;if(i!==4)clearShooters();$('paymentPanel').hidden=i!==3;if(i!==3)clearPayments();$('schedulePanel').hidden=i!==2;if(i!==2)clearSchedule();$('bookingsPanel').hidden=i!==1;if(i!==1)clearBookings();document.querySelectorAll('.nav').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.page)===i)));}
+function navigate(i){if(!permittedPage(activeRole,i))throw Error('Access denied');saveNav(i);clearLanguageSettings();clearReport();$('pageTitle').textContent=i===0?(isShooter()?shooterGreeting(''):tr('Selamat datang, Admin')):tr(pages[i]);$('moduleTitle').textContent=tr(pages[i]);$('overview').hidden=i!==0;$('module').hidden=i<7||i===9;$('photoPanel').hidden=i!==9;if(i!==9)$('photoPanel').replaceChildren();$('module').querySelector('p').hidden=i===7;$('voucherPanel').hidden=i!==6;if(i!==6)clearVouchers();$('framePanel').hidden=i!==5;if(i!==5)clearFrames();$('shooterPanel').hidden=i!==4;if(i!==4)clearShooters();$('paymentPanel').hidden=i!==3;if(i!==3)clearPayments();$('schedulePanel').hidden=i!==2;if(i!==2)clearSchedule();$('bookingsPanel').hidden=i!==1;if(i!==1)clearBookings();document.querySelectorAll('.nav').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.page)===i)));}
 document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>run(async()=>{try{const a=await access();if(a.mfa_verified!==true)throw Error('MFA diperlukan.');applyRole(a);const target=Number(b.dataset.page);if(!permittedPage(a.role,target)){await restoreNav(a,{page:defaultPage(a.role),sub:'',backdrop:null});return;}navigate(target);if(Number(b.dataset.page)===0)await loadOverview();if(Number(b.dataset.page)===1)await loadBookings(0);if(Number(b.dataset.page)===2)await loadSchedule();if(Number(b.dataset.page)===3)await loadPayments();if(Number(b.dataset.page)===4)await loadShooters();if(Number(b.dataset.page)===5)await loadFrames();if(Number(b.dataset.page)===6)await loadVouchers();if(Number(b.dataset.page)===7)await loadReport();if(Number(b.dataset.page)===8)await loadLanguageSettings(a);if(Number(b.dataset.page)===9)await loadPhotoDeliveries();}catch(e){await reset();throw e;}})));
 
 const money=v=>new Intl.NumberFormat('ms-MY',{style:'currency',currency:'MYR'}).format(Number(v));
@@ -83,16 +83,77 @@ const schedule=$('todaySchedule');if(data.schedule.length)table(schedule,[tr('Ma
 const recent=$('dashRecent');table(recent,[tr('No. tempahan'),tr('Deco'),'Status'],data.recent.map(x=>[shortRef(x.booking_ref), '—',statusLabel(x.status)]));
 await Promise.allSettled([(async()=>{try{const rows=[];let n=0,total=0;do{const {data:d,error:e}=await db.rpc('list_studio_bookings_v2',{p_search:'',p_date:null,p_deco:null,p_status:null,p_page:n,p_archived:false});if(e||!d||!Array.isArray(d.rows))throw Error('Data gagal');if(!active())return;total=Number(d.total);rows.push(...d.rows);n++;if(!d.rows.length&&rows.length<total)throw Error('Data tidak lengkap');}while(rows.length<total);if(!active())return;const slots=rows.filter(b=>['confirmed','completed'].includes(b.status)).flatMap(b=>b.slots||[]);cards[1].textContent=slots.length;const deco=$('dashDeco');deco.replaceChildren();const registry=await db.rpc('satwo_get_backdrop_registry');if(!active())return;if(registry.error||!Array.isArray(registry.data))throw Error('Backdrop registry unavailable');const counts=new Map();for(const slot of slots)counts.set(slot.deco,(counts.get(slot.deco)||0)+1);const names=new Map(registry.data.filter(r=>!r.is_archived||counts.has(r.id)).map(r=>[r.id,(r.name||decoLabel(r.id))+(r.is_archived?' · '+tr('Diarkibkan'):'')]));for(const key of counts.keys())if(!names.has(key))names.set(key,decoLabel(key));if(!names.size)deco.textContent=tr('Tiada backdrop.');for(const [key,name] of names){const count=counts.get(key)||0;const line=document.createElement('div');line.className='dash-deco-line';const label=document.createElement('div');label.textContent=name+' · '+count+' '+(adminLanguage==='en'&&count!==1?'slots':'slot');const progress=document.createElement('progress');progress.max=Math.max(1,slots.length);progress.value=count;line.append(label,progress);deco.append(line);}table(recent,[tr('No. tempahan'),tr('Deco'),'Status'],data.recent.map(x=>{const b=rows.find(r=>r.booking_ref===x.booking_ref);return [shortRef(x.booking_ref),b?[...new Set(b.slots.map(z=>decoLabel(z.deco)))].join(', '):'—',statusLabel(x.status)];}));recent.querySelectorAll('tbody tr').forEach((r,i)=>r.cells[2].replaceChildren(badgeStatus(data.recent[i].status)));}catch(e){if(active())$('dashDeco').textContent=tr('Data slot gagal dimuatkan.');}})(),(async()=>{try{const d=await frameRpc('admin_get_frames');if(active())cards[3].textContent=d.orders.filter(r=>r.status==='processing').length;}catch(e){if(active())cards[3].textContent='—';}})()]);}
 
+// Display names are presentation metadata for the authenticated user's own account.
+function cleanShooterName(value){
+ if(typeof value!=='string')return '';
+ return Array.from(value.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/g,' ').trim()).slice(0,60).join('').trim();
+}
+function shooterProfileName(user){
+ const m=user?.user_metadata;
+ return [m?.satwo_display_name,m?.full_name,m?.display_name,m?.name].map(cleanShooterName).find(Boolean)||'';
+}
+function shooterGreeting(name){
+ const welcome=adminLanguage==='en'?'Welcome':'Selamat datang';
+ return welcome+(name?', '+name:'');
+}
+async function readShooterProfile(){
+ try{
+  const {data,error}=await db.auth.getUser();
+  if(error||!data?.user?.id)return null;
+  return {id:data.user.id,name:shooterProfileName(data.user)};
+ }catch{return null;}
+}
+function shooterNameEditor(meta,profile,active,t,add){
+ if(!profile)return;
+ const button=add(meta,'button',profile.name?t('Edit nama','Edit name'):t('Tetapkan nama','Set name'),'secondary sh-dash-name-button');
+ button.type='button';
+ button.onclick=()=>{
+  if(busy||!active()||meta.querySelector('dialog'))return;
+  const d=add(meta,'dialog','','sh-dash-name-dialog');
+  const form=add(d,'form');
+  const title=add(form,'h2',t('Nama paparan','Display name'));title.id='shooter-name-title';
+  d.setAttribute('aria-labelledby',title.id);
+  const label=add(form,'label',t('Nama','Name'));const input=add(label,'input');input.type='text';input.value=profile.name;input.required=true;input.maxLength=60;input.autocomplete='name';
+  const hint=add(form,'p',t('Nama ini digunakan untuk sapaan pada akaun anda.','This name is used only for the greeting on your account.'),'sh-dash-muted');
+  const status=add(form,'p','','sh-dash-name-status');status.setAttribute('role','status');
+  const actions=add(form,'div','','sh-dash-name-actions');
+  const cancel=add(actions,'button',t('Batal','Cancel'),'secondary');cancel.type='button';cancel.onclick=()=>{if(!busy)d.close();};
+  const save=add(actions,'button',t('Simpan','Save'));save.type='submit';
+  d.addEventListener('close',()=>d.remove(),{once:true});d.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+  form.onsubmit=e=>{
+   e.preventDefault();if(busy||!active())return;
+   const name=cleanShooterName(input.value);
+   if(!name){status.textContent=t('Masukkan nama.','Enter a name.');return;}
+   void run(async()=>{
+    status.textContent=t('Menyimpan…','Saving…');
+    try{
+     const a=await access();
+     const current=await readShooterProfile();
+     if(a.role!=='shooter'||a.mfa_verified!==true||current?.id!==profile.id||!active())throw Error('Access denied');
+     const {data,error}=await db.auth.updateUser({data:{satwo_display_name:name}});
+     if(error||data?.user?.id!==profile.id||cleanShooterName(data.user.user_metadata?.satwo_display_name)!==name)throw Error('Name not verified');
+     if(!active())return;
+     profile.name=name;$('pageTitle').textContent=shooterGreeting(name);button.textContent=t('Edit nama','Edit name');d.close();
+    }catch{if(d.isConnected)status.textContent=t('Nama gagal disimpan. Cuba lagi.','Could not save your name. Try again.');}
+   });
+  };
+  d.showModal();input.focus();
+ };
+}
 // The shooter dashboard never calls the manager dashboard, payments, or frame detail RPCs.
 async function loadShooterOverview(){
  const gen=++dashGeneration;clearOverview();
  const root=$('shooterOverview'), t=(ms,en)=>adminLanguage==='en'?en:ms;
  const active=()=>gen===dashGeneration&&isShooter()&&!$('ready').hidden&&!$('overview').hidden;
  const add=(parent,tag,text='',cls='')=>{const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e;};
- const info=add(root,'p',t('Memuatkan…','Loading…'),'sh-dash-info');info.setAttribute('role','status');
+ $('pageTitle').textContent=shooterGreeting('');
+ const meta=add(root,'div','','sh-dash-meta');
+ const info=add(meta,'p',t('Memuatkan…','Loading…'),'sh-dash-info');info.setAttribute('role','status');
  try{
-  const {data,error}=await db.rpc('satwo_shooter_dashboard');
+  const [{data,error},profile]=await Promise.all([db.rpc('satwo_shooter_dashboard'),readShooterProfile()]);
   if(!active())return;
+  $('pageTitle').textContent=shooterGreeting(profile?.name||'');
+  shooterNameEditor(meta,profile,active,t,add);
   if(error||!data)throw Error('Dashboard unavailable');
   const valid=n=>Number.isSafeInteger(n)&&n>=0;
   if(![data.total_bookings,data.total_slots,data.completed_slots,data.today_slots,data.today_completed,data.frames?.in_progress,data.frames?.ready,data.frames?.delivered].every(valid)||!Array.isArray(data.trend)||data.trend.length!==7||!data.trend.every(x=>valid(x.count)&&/^\d{4}-\d{2}-\d{2}$/.test(x.date))||!Array.isArray(data.decos)||!data.decos.every(x=>valid(x.total)&&valid(x.completed))||!Array.isArray(data.today_schedule)||!/^\d{4}-\d{2}-\d{2}$/.test(data.date))throw Error('Dashboard data invalid');
@@ -104,29 +165,38 @@ async function loadShooterOverview(){
   metric(t('Sesi hari ini','Today’s sessions'),data.today_slots);
   metric(t('Frame dalam proses','Frames in progress'),data.frames.in_progress);
   const layout=add(root,'div','','dash-layout sh-dash-layout');
-  function panel(title,wide=false){const c=add(layout,'section','','panel'+(wide?' dash-wide':''));add(c,'h2',title);return c;}
-  const today=panel(t('Jadual hari ini','Today’s schedule'),true);
-  add(today,'p',data.today_completed+' / '+data.today_slots+' '+t('sesi selesai','sessions completed'),'sh-dash-muted');
+  function panel(title,kind){const c=add(layout,'section','','panel '+kind);add(c,'h2',title);return c;}
+  const today=panel(t('Jadual hari ini','Today’s schedule'),'sh-dash-today');
+  if(data.today_slots>0)add(today,'p',data.today_completed+' / '+data.today_slots+' '+t('sesi selesai','sessions completed'),'sh-dash-muted');
   if(data.today_schedule.length){
    const wrap=add(today,'div','','sh-dash-schedule');
    table(wrap,[t('Masa','Time'),t('Nama','Name'),t('Dekorasi','Backdrop'),'Pax',t('Status','Status')],data.today_schedule.map(x=>[timeLabel(x.time),x.name,decoLabel(x.deco),x.pax,statusLabel(x.status)]));
    wrap.querySelectorAll('tbody tr').forEach((r,i)=>r.cells[4].replaceChildren(badgeStatus(data.today_schedule[i].status)));
    compactTable(wrap,'compact-shooter-schedule');
    if(data.today_slots>data.today_schedule.length)add(today,'p',t('Paparan '+data.today_schedule.length+' sesi pertama. Lihat Jadual & Slot untuk semua.','Showing the first '+data.today_schedule.length+' sessions. See Schedule & Slots for all.'),'sh-dash-muted');
-  }else add(today,'p',t('Tiada sesi hari ini.','No sessions today.'),'sh-dash-muted');
+  }else add(today,'p',t('Tiada sesi hari ini.','No sessions today.'),'sh-dash-muted sh-dash-empty');
   const jump=add(today,'button',t('Lihat jadual','View schedule'),'secondary sh-dash-jump');jump.type='button';jump.onclick=()=>document.querySelector('.nav[data-page="2"]').click();
-  const trend=panel(t('Prestasi tempahan · 7 hari','Booking performance · 7 days'),true);
+  const trend=panel(t('Prestasi tempahan','Booking performance'),'sh-dash-trend');
+  const summary=add(trend,'div','','sh-dash-trend-summary');
+  const weekly=data.trend.reduce((n,x)=>n+x.count,0);
+  add(summary,'strong',String(weekly));add(summary,'span',t('tempahan · 7 hari','bookings · last 7 days'));
   const bars=add(trend,'div','','sh-dash-bars');
-  const max=Math.max(1,...data.trend.map(x=>x.count));
+  const max=Math.max(4,...data.trend.map(x=>x.count));
+  const ceiling=Math.ceil(max/4)*4;
   for(const x of data.trend){
-    const item=add(bars,'div','','sh-dash-bar');add(item,'strong',String(x.count));const track=add(item,'div','','sh-dash-bar-track');const bar=add(track,'div','','sh-dash-bar-fill');bar.style.height=(x.count/max*100)+'%';add(item,'small',x.date.slice(8,10)+'/'+x.date.slice(5,7));
+   const item=add(bars,'div','','sh-dash-bar'+(x.date===data.date?' sh-dash-bar-today':''));
+   const track=add(item,'div','','sh-dash-bar-track');
+   const pct=x.count/ceiling*100;
+   const bar=add(track,'div','','sh-dash-bar-fill');bar.style.height=pct+'%';
+   const value=add(track,'strong',String(x.count),'sh-dash-bar-value');value.style.bottom='calc('+pct+'% + 4px)';
+   add(item,'small',x.date.slice(8,10)+'/'+x.date.slice(5,7));
   }
   add(trend,'p',t('Tempahan disahkan / selesai mengikut tarikh tempahan dibuat.','Confirmed / completed bookings by creation date.'),'sh-dash-muted');
-  const perf=panel(t('Prestasi deco','Backdrop performance'));
+  const perf=panel(t('Prestasi deco','Backdrop performance'),'sh-dash-backdrop');
   add(perf,'p',data.completed_slots+' / '+data.total_slots+' '+t('slot selesai','slots completed'),'sh-dash-muted');
   for(const x of data.decos){const l=add(perf,'div','','dash-deco-line sh-dash-line');add(l,'div',decoLabel(x.deco)+' · '+x.completed+'/'+x.total);const p=add(l,'progress');p.max=Math.max(1,x.total);p.value=x.completed;p.setAttribute('aria-label',decoLabel(x.deco)+' '+t('slot selesai','slots completed'));}
   if(!data.decos.length)add(perf,'p',t('Tiada slot ditempah.','No booked slots.'),'sh-dash-muted');
-  const frame=panel(t('Progres frame','Frame progress'));
+  const frame=panel(t('Progres frame','Frame progress'),'sh-dash-frames');
   const f=data.frames, total=f.in_progress+f.ready+f.delivered;
   for(const [label,num,cls] of [[t('Dalam proses','In progress'),f.in_progress,'frame-new'],[t('Sedia diambil','Ready for collection'),f.ready,'frame-ready'],[t('Sudah diambil','Collected'),f.delivered,'frame-delivered']]){
    const row=add(frame,'div','','sh-dash-frame-line '+cls);add(row,'span',label);add(row,'strong',String(num));
