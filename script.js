@@ -64,6 +64,8 @@ const bookingCopy = {
   "Masukkan nama penuh": "Enter your full name",
   "Nombor WhatsApp *": "WhatsApp number *",
   "Contoh: 0123456789": "Example: 0123456789",
+  "Saya bersetuju menerima pengesahan dan peringatan tempahan melalui WhatsApp daripada sa'two studio. (Pilihan)": "I agree to receive booking confirmations and reminders via WhatsApp from sa'two studio. (Optional)",
+  "Anda boleh menarik balik persetujuan dengan menghubungi studio.": "You can withdraw consent by contacting the studio.",
   "Alamat e-mel *": "Email address *",
   "nama@email.com": "name@email.com",
   "Catatan tambahan (pilihan)": "Additional notes (optional)",
@@ -1247,6 +1249,14 @@ const paymentBtn = document.getElementById("continue-payment");
 const nameInput = customerForm.querySelector('input[type="text"]');
 const phoneInput = customerForm.querySelector('input[type="tel"]');
 const emailInput = document.getElementById("customer-email");
+const whatsappOptIn = document.getElementById("whatsapp-opt-in");
+const WHATSAPP_NOTICE_VERSION = "satwo-wa-booking-v1";
+// Do not carry consent across a change of recipient phone number.
+if(whatsappOptIn) {
+    whatsappOptIn.checked = false;
+    phoneInput.addEventListener("input", () => { whatsappOptIn.checked = false; });
+}
+const whatsappNoticeChoice = () => whatsappOptIn?.checked === true ? WHATSAPP_NOTICE_VERSION : null;
 
 function validateCustomerForm() {
 
@@ -1482,12 +1492,12 @@ payDepositBtn.addEventListener("click", async () => {
     const approvedKey=quoteKey(), approvedSignature=voucherSignature(), token=securityToken;
     const amounts=["payment-total","payment-deposit","payment-balance"].map(id=>document.getElementById(id).textContent);
     const approved=amounts.map(v=>/^RM\d+\.\d{2}$/.test(v)?Math.round(Number(v.slice(2))*100):NaN);
-    const payload={customer_name:nameInput.value.trim(),phone:phoneInput.value,email:emailInput.value.trim(),notes:document.getElementById("customer-note").value,voucher_code:voucherInput.value.trim().toUpperCase(),pax:Number(pax.value),terms_accepted:true,terms_version:publishedTerms.version,terms_language:publishedTerms.language};
+    const payload={customer_name:nameInput.value.trim(),phone:phoneInput.value,email:emailInput.value.trim(),notes:document.getElementById("customer-note").value,voucher_code:voucherInput.value.trim().toUpperCase(),pax:Number(pax.value),terms_accepted:true,terms_version:publishedTerms.version,terms_language:publishedTerms.language,whatsapp_opt_in_version:whatsappNoticeChoice()};
     submitting=true;syncHoldUI();updateDepositButton();backToCustomerBtn.disabled=true;
     checkoutMessage.textContent=tr("Sedang menyediakan pembayaran. Jangan tutup halaman.");
     try{
         const fresh=await fetchQuote();
-        if(approvedKey!==quoteKey()||approvedSignature!==voucherSignature()||!priceQuote||JSON.stringify(fresh)!==JSON.stringify(priceQuote)||!holdMatches()||!agreeTerms.checked||token!==securityToken||payload.customer_name!==nameInput.value.trim()||payload.phone!==phoneInput.value||payload.email!==emailInput.value.trim()||payload.notes!==document.getElementById("customer-note").value||payload.terms_version!==publishedTerms?.version||payload.terms_language!==publishedTerms?.language){
+        if(approvedKey!==quoteKey()||approvedSignature!==voucherSignature()||!priceQuote||JSON.stringify(fresh)!==JSON.stringify(priceQuote)||!holdMatches()||!agreeTerms.checked||token!==securityToken||payload.customer_name!==nameInput.value.trim()||payload.phone!==phoneInput.value||payload.email!==emailInput.value.trim()||payload.notes!==document.getElementById("customer-note").value||payload.terms_version!==publishedTerms?.version||payload.terms_language!==publishedTerms?.language||payload.whatsapp_opt_in_version!==whatsappNoticeChoice()){
             priceKey="";calculatePrice();agreeTerms.checked=false;
             checkoutMessage.textContent=holdText("Maklumat berubah. Semak semula tempahan.","Details changed. Review your booking again.");return;
         }
@@ -1555,6 +1565,7 @@ function syncHoldUI(){
     for(const el of document.querySelectorAll(".slot-button,.select-button,#add-slot-btn,#edit-first-slot"))el.disabled=blocked;
     backToBookingBtn.disabled=busy||locked;backToCustomerBtn.disabled=busy||locked;
     for(const el of [nameInput,phoneInput,emailInput,document.getElementById("customer-note"),voucherInput])el.readOnly=busy||locked;
+    if(whatsappOptIn)whatsappOptIn.disabled=busy||locked;
     document.getElementById("check-voucher").disabled=busy||locked;
     agreeTerms.disabled=busy||locked||!publishedTerms;
     updateContinueButton();updateDepositButton();
@@ -1567,6 +1578,7 @@ function restoreSelection(){
 }
 function resetUnreserved(){
     time.value="";resetExtraSlot();expandFirstSlot();
+    if(whatsappOptIn)whatsappOptIn.checked=false;
     agreeTerms.checked=false;customerStep.hidden=true;paymentStep.hidden=true;
     updateSummary();
 }
@@ -1783,6 +1795,7 @@ async function processCheckout(token){
                 holdClient.state.checkout=null;holdClient.save();
                 await displayActiveHold();nameInput.value=original.customer_name;phoneInput.value=original.phone;emailInput.value=original.email;
                 document.getElementById("customer-note").value=original.notes;voucherInput.value=original.voucher_code;
+                if(whatsappOptIn)whatsappOptIn.checked=false;
                 customerStep.hidden=false;paymentStep.hidden=true;validateCustomerForm();
                 agreeTerms.checked=false;publishedTerms=null;await loadPublishedTerms();
                 checkoutMessage.textContent=holdText("Terma dikemas kini. Sila semak dan bersetuju semula.","Terms updated. Review and agree again.");
