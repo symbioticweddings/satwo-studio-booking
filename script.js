@@ -3,6 +3,7 @@
 // Version 0.3 - Interactive Time Slot Grid
 // SUPABASE CONNECTION
 const SUPABASE_URL = "https://llqzgseaxhrgpihphhcq.supabase.co";
+const BOOKING_GATEWAY_URL = "https://satwo-booking-gateway.zulfadhlizainudin91.workers.dev/booking";
 const SUPABASE_KEY = "sb_publishable_gzfwRj5_LJn7PPUCCQsmLw_4z7tymZt";
 
 const supabaseClient = window.supabase.createClient(
@@ -513,12 +514,12 @@ let holdClient = null, holdOpsReady = false, holdBusy = false, holdMessage = "";
 const holdText = (ms,en) => bookingLanguage === "en" ? en : ms;
 async function reservationRequest(body){
     if (!privateTestKey) throw Error("PRIVATE_TEST_REQUIRED");
-    const r = await fetch(SUPABASE_URL + "/functions/v1/customer-create-booking", {
-        method:"POST",headers:{"Content-Type":"application/json",apikey:SUPABASE_KEY,"x-private-test-key":privateTestKey},
+    const r = await fetch(BOOKING_GATEWAY_URL, {
+        method:"POST",headers:{"Content-Type":"application/json","x-private-test-key":privateTestKey},
         body:JSON.stringify(body),signal:AbortSignal.timeout(45000)
     });
     const data = await r.json();
-    if(!data || typeof data.success !== "boolean" || (data.success && !r.ok)) throw Error("UNVERIFIED_RESPONSE");
+    if(!data || typeof data.success !== "boolean" || (data.success && (!r.ok || r.headers.get("X-Satwo-Gateway")!=="verified"))) throw Error("UNVERIFIED_RESPONSE");
     return data;
 }
 if(privateTestKey) {
@@ -538,14 +539,14 @@ function holdMatches(){
 
 async function privateAvailability(decoValue, dateValue) {
     try {
-        const response = await fetch(SUPABASE_URL + "/functions/v1/customer-create-booking", {
+        const response = await fetch(BOOKING_GATEWAY_URL, {
             method: "POST",
-            headers: {"Content-Type": "application/json", apikey: SUPABASE_KEY, "x-private-test-key": privateTestKey},
+            headers: {"Content-Type": "application/json", "x-private-test-key": privateTestKey},
             body: JSON.stringify({action: "private_availability", deco: decoValue, date: dateValue}),
             signal: AbortSignal.timeout(15000)
         });
         const result = await response.json();
-        if (!response.ok || result.success !== true || !Array.isArray(result.slots)) return {data: null, error: true};
+        if (!response.ok || response.headers.get("X-Satwo-Gateway") !== "verified" || result.success !== true || !Array.isArray(result.slots)) return {data: null, error: true};
         return {data: result.slots, error: null};
     } catch { return {data: null, error: true}; }
 }
