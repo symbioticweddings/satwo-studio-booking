@@ -503,19 +503,27 @@ async function loadPublishedCollections() {
 const initialPresentation = loadBookingLanguage().then(()=>Promise.allSettled([loadPublishedColours(),loadPublishedCollections(),loadPublishedTerms(),loadFooterContacts()]));
 
 // Temporary private testing access. Key stays in memory only.
-let privateTestKey = "";
-const privateTestRequested = new URLSearchParams(location.search).get("private-test") === "1";
-if (privateTestRequested) {
+let privateTestKey = "", livePilotKey = "";
+const bookingParams = new URLSearchParams(location.search);
+const privateTestRequested = bookingParams.get("private-test") === "1";
+const livePilotRequested = bookingParams.get("live-pilot") === "1";
+if (privateTestRequested && !livePilotRequested) {
     const entered = window.prompt("Private testing sa'two studio — masukkan private test key:");
     if (entered && /^[a-f0-9]{64}$/i.test(entered.trim())) {
         privateTestKey = entered.trim();
     }
 }
 
-const bookingFlowEnabled = !privateTestRequested || !!privateTestKey;
+if (livePilotRequested && !privateTestRequested) {
+    const entered = window.prompt("PILOT LIVE SA'TWO STUDIO — BAYARAN SEBENAR, BUKAN TEST MODE. Masukkan live pilot key:");
+    if(entered && /^[a-f0-9]{64}$/.test(entered.trim())) livePilotKey=entered.trim();
+}
+const bookingFlowEnabled = privateTestRequested && livePilotRequested ? false :
+    privateTestRequested ? !!privateTestKey : livePilotRequested ? !!livePilotKey : true;
 const bookingMode = privateTestKey ? "test" : "live";
-const bookingHeaders = () => ({"Content-Type":"application/json",...(privateTestKey?{"x-private-test-key":privateTestKey}:{})});
+const bookingHeaders = () => ({"Content-Type":"application/json",...((privateTestKey||livePilotKey)?{"x-private-test-key":privateTestKey||livePilotKey}:{})});
 if(privateTestKey) document.querySelector(".payment-note").textContent="Mod ujian. FPX sahaja. Masa 15 minit bermula selepas slot disahkan. Selesaikan pembayaran sebelum masa tamat.";
+if(livePilotRequested) document.querySelector(".payment-note").textContent="PILOT LIVE. Ini pembayaran sebenar, bukan test mode. Satu slot sahaja; semak deposit sebelum bayar.";
 // The passkey is never stored. Reservation and original checkout recovery data
 // remain in this tab's sessionStorage, not in localStorage or the URL.
 let holdClient = null, holdOpsReady = false, holdBusy = false, holdMessage = "";
@@ -524,7 +532,7 @@ async function reservationRequest(body){
     if (!bookingFlowEnabled) throw Error("PRIVATE_TEST_REQUIRED");
     const r = await fetch(BOOKING_GATEWAY_URL, {
         method:"POST",headers:bookingHeaders(),
-        body:JSON.stringify(body),signal:AbortSignal.timeout(45000)
+        body:JSON.stringify({...body,...(livePilotRequested?{live_pilot:true}:{})}),signal:AbortSignal.timeout(45000)
     });
     const data = await r.json();
     if(!data || typeof data.success !== "boolean" || (data.success && (!r.ok || r.headers.get("X-Satwo-Gateway")!=="verified"))) throw Error("UNVERIFIED_RESPONSE");
@@ -551,7 +559,7 @@ async function gatewayAvailability(decoValue, dateValue) {
         const response = await fetch(BOOKING_GATEWAY_URL, {
             method: "POST",
             headers: bookingHeaders(),
-            body: JSON.stringify({action: privateTestKey?"private_availability":"public_availability", deco: decoValue, date: dateValue}),
+            body: JSON.stringify({action: privateTestKey?"private_availability":"public_availability", deco: decoValue, date: dateValue,...(livePilotRequested?{live_pilot:true}:{})}),
             signal: AbortSignal.timeout(15000)
         });
         const result = await response.json();
@@ -651,12 +659,12 @@ function updateExtraSlotSection() {
     deco.value && date.value && date.checkValidity()
   );
 
-  extraSlotSection.hidden = !ready;
+  extraSlotSection.hidden = livePilotRequested || !ready;
 }
 
 // Buka atau tutup pilihan slot kedua
 addSlotBtn.addEventListener("click", async () => {
-  if (selectionLocked()) return;
+  if (livePilotRequested || selectionLocked()) return;
   if (!deco.value || !date.value || !time.value) {
     alert(tr("Sila pilih dekorasi, tarikh dan masa slot pertama dahulu."));
     return;
@@ -1254,9 +1262,13 @@ const WHATSAPP_NOTICE_VERSION = "satwo-wa-booking-v1";
 // Do not carry consent across a change of recipient phone number.
 if(whatsappOptIn) {
     whatsappOptIn.checked = false;
+    if(livePilotRequested) {
+        whatsappOptIn.closest(".terms-agreement").hidden=true;
+        whatsappOptIn.closest(".terms-agreement").style.display="none";
+    }
     phoneInput.addEventListener("input", () => { whatsappOptIn.checked = false; });
 }
-const whatsappNoticeChoice = () => whatsappOptIn?.checked === true ? WHATSAPP_NOTICE_VERSION : null;
+const whatsappNoticeChoice = () => !livePilotRequested && whatsappOptIn?.checked === true ? WHATSAPP_NOTICE_VERSION : null;
 
 function validateCustomerForm() {
 
