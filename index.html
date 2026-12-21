@@ -89,6 +89,16 @@
       border-radius: 6px !important;
     }
     .session-info[hidden] { display: none !important; }
+    /* Turnstile must retain its real interactive dimensions and remain above the sticky reservation panel. */
+    #reservation-captcha-dialog { width:min(calc(100% - 32px),440px); max-height:calc(100dvh - 32px); }
+    #reservation-captcha-dialog h2 { font-size:clamp(21px,5vw,27px); margin:0 0 12px; }
+    #reservation-captcha-copy { font-size:.92rem; line-height:1.5; margin-bottom:12px; }
+    #reservation-captcha-dialog #reservation-captcha:not([hidden]), #turnstile-widget[data-turnstile-size] {
+      display:block; width:100%; min-width:0; max-width:100%; overflow:visible; min-height:73px; margin:12px auto 16px;
+    }
+    #reservation-captcha-dialog #reservation-captcha[data-turnstile-size="compact"]:not([hidden]),
+    #turnstile-widget[data-turnstile-size="compact"] { min-height:148px; }
+    #reservation-captcha-dialog #reservation-captcha-cancel { min-height:44px; width:100%; margin:0; }
 </style>
 </head>
 <body>
@@ -179,7 +189,6 @@
         </p>
 
     </div>
-    <div id="reservation-captcha" hidden></div>
 </div>
 
                 <div id="first-slot-compact" class="slot-compact" hidden>
@@ -513,6 +522,12 @@ class="primary-button" disabled>
     <button type="button" id="reservation-confirm-yes" class="primary-button">Sahkan &amp; teruskan</button>
   </div>
 </dialog>
+<dialog id="reservation-captcha-dialog" class="reservation-confirm-dialog" aria-labelledby="reservation-captcha-title" aria-describedby="reservation-captcha-copy">
+  <h2 id="reservation-captcha-title">Pengesahan keselamatan</h2>
+  <p id="reservation-captcha-copy">Lengkapkan pengesahan di bawah untuk meneruskan tempahan.</p>
+  <div id="reservation-captcha" hidden></div>
+  <button type="button" id="reservation-captcha-cancel" class="slot-edit-button" autofocus>Kembali</button>
+</dialog>
 <aside id="reservation-panel" class="reservation-panel" hidden aria-label="Tempahan slot">
   <div id="reservation-status" role="status" aria-live="polite"></div>
   <strong id="reservation-countdown" aria-label="Baki masa" hidden></strong>
@@ -522,7 +537,7 @@ class="primary-button" disabled>
   </div>
 </aside>
 <script src="reservation-client.js?v=2" defer></script>
-<script src="script.js?v=gateway-private1" defer></script>
+<script src="script.js?v=gateway-captcha2" defer></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
 
 <dialog id="backdrop-lightbox" aria-labelledby="gallery-title">

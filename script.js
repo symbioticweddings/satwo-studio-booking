@@ -1418,11 +1418,20 @@ let voucherApproved = "", voucherSequence = 0;
 function voucherSignature() { return JSON.stringify([voucherInput.value.trim().toUpperCase(),deco.value,date.value,time.value,hasExtraSlot,extraSlotTime,pax.value]); }
 let securityToken = "", submitting = false, widgetId = null;
 const checkoutMessage = document.getElementById("checkout-message");
+// Match Turnstile's documented minimum widths; compact uses a taller, narrow widget.
+function chooseTurnstileSize(host) {
+    const size=host.clientWidth<300 || window.matchMedia("(max-width: 480px)").matches
+        ? "compact" : "flexible";
+    host.dataset.turnstileSize=size;
+    return size;
+}
 function initTurnstile() {
     if (widgetId !== null) return;
     if (!window.turnstile) { checkoutMessage.textContent = tr("Pengesahan sedang dimuatkan. Sila cuba semula jika tidak muncul."); setTimeout(() => { if (!paymentStep.hidden && window.turnstile) initTurnstile(); }, 1500); return; }
-    widgetId = window.turnstile.render("#turnstile-widget", {
+    const host=document.getElementById("turnstile-widget");
+    widgetId = window.turnstile.render(host, {
         sitekey: "0x4AAAAAAGdlSQzwEhPiJvlj", action: "booking",
+        size:chooseTurnstileSize(host), theme:"light",
         callback: token => {securityToken = token; updateDepositButton();},
         "expired-callback": () => {securityToken = ""; updateDepositButton();},
         "error-callback": () => {securityToken = ""; updateDepositButton();}
@@ -1586,27 +1595,56 @@ async function displayActiveHold(){
     updateSummary();
 }
 async function reservationCaptcha(){
-    const box=document.getElementById("reservation-captcha");box.hidden=false;
-    box.scrollIntoView({block:"nearest",behavior:"smooth"});
-    let renderId=null;
+    const dialog=document.getElementById("reservation-captcha-dialog");
+    const box=document.getElementById("reservation-captcha");
+    const cancel=document.getElementById("reservation-captcha-cancel");
+    const previousFocus=document.activeElement;
+    document.getElementById("reservation-captcha-title").textContent=holdText("Pengesahan keselamatan","Security verification");
+    document.getElementById("reservation-captcha-copy").textContent=holdText(
+        "Lengkapkan pengesahan di bawah untuk meneruskan tempahan.",
+        "Complete the verification below to continue your booking.");
+    cancel.textContent=holdText("Kembali","Go back");
+    box.replaceChildren();
+    box.hidden=false;
+    let renderId=null, cancelled=false, finishActive=null;
+    const cancelVerification=()=>{cancelled=true;finishActive?.("CAPTCHA_CANCELLED");};
+    const escapeVerification=event=>{event.preventDefault();cancelVerification();};
+    cancel.addEventListener("click",cancelVerification);
+    dialog.addEventListener("cancel",escapeVerification);
     try{
-        for(let i=0;i<40&&!window.turnstile;i++)await new Promise(r=>setTimeout(r,250));
+        if(!dialog.open)dialog.showModal();
+        // Measure the visible dialog; don't size or restyle the provider's iframe.
+        const size=chooseTurnstileSize(box);
+        for(let i=0;i<40&&!window.turnstile&&!cancelled;i++)await new Promise(r=>setTimeout(r,250));
+        if(cancelled)throw Error("CAPTCHA_CANCELLED");
         if(!window.turnstile)throw Error("CAPTCHA_UNAVAILABLE");
         return await new Promise((resolve,reject)=>{
-            let finished=false;
-            const finish=(err,token)=>{if(finished)return;finished=true;clearTimeout(timeout);err?reject(Error(err)):resolve(token);};
-            const timeout=setTimeout(()=>finish("CAPTCHA_TIMEOUT"),120000);
+            let finished=false, timeout;
+            const finish=(err,token)=>{
+                if(finished)return;
+                finished=true;clearTimeout(timeout);
+                err?reject(Error(err)):resolve(token);
+            };
+            finishActive=finish;
+            timeout=setTimeout(()=>finish("CAPTCHA_TIMEOUT"),120000);
             try {renderId=window.turnstile.render(box,{
                 sitekey:"0x4AAAAAAGdlSQzwEhPiJvlj",action:"reservation",
-                callback:token=>finish(null,token),
+                size,theme:"light",
+                callback:token=>typeof token==="string"&&token.length>0?finish(null,token):finish("CAPTCHA_FAILED"),
                 "expired-callback":()=>finish("CAPTCHA_EXPIRED"),
                 "error-callback":()=>finish("CAPTCHA_FAILED"),
                 "timeout-callback":()=>finish("CAPTCHA_TIMEOUT")
             });}catch{finish("CAPTCHA_UNAVAILABLE");}
         });
     }finally{
+        finishActive=null;
+        cancel.removeEventListener("click",cancelVerification);
+        dialog.removeEventListener("cancel",escapeVerification);
         if(renderId!==null)try{window.turnstile.remove(renderId);}catch{}
-        box.hidden=true;box.replaceChildren();
+        box.hidden=true;box.replaceChildren();delete box.dataset.turnstileSize;
+        if(dialog.open)dialog.close();
+        if(previousFocus instanceof HTMLElement && previousFocus.isConnected && !previousFocus.disabled)
+            try{previousFocus.focus({preventScroll:true});}catch{}
     }
 }
 async function createHold(slot){
