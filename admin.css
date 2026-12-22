@@ -691,3 +691,20 @@ html[data-admin-theme=dark] .dashboard article tbody tr:hover{background:var(--s
 
 /* Dark mode: keep the account role readable. */
 html[data-admin-theme=dark] .dashboard #role{background:#343a31;color:#eceee5;border:1px solid #434a3e;}
+
+/* Users & Permissions — owner-only access removal and local status filter */
+.dashboard article .users-permission-panel .users-filters{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+.dashboard article .users-permission-panel .users-filters button{width:auto;min-height:40px;margin:0;padding:8px 13px;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.dashboard article .users-permission-panel .users-filters button[aria-pressed=true]{background:var(--success);color:var(--success-ink);border-color:var(--olive);font-weight:600}
+.dashboard article .users-permission-panel .users-table{margin:12px 0 20px}
+.dashboard article .users-permission-panel .users-table button.users-delete{color:var(--danger-ink);background:var(--danger);border:1px solid var(--danger-ink)}
+.dashboard article .users-permission-panel .users-delete-dialog{position:fixed;inset:0;margin:auto;width:min(420px,calc(100% - 32px));max-height:85dvh;overflow:auto;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:0 18px 65px #0004}
+.dashboard article .users-permission-panel .users-delete-dialog::backdrop{background:#1118}
+.dashboard article .users-permission-panel .users-delete-dialog h3{margin:0 0 12px;font-size:18px;color:var(--ink)}
+.dashboard article .users-permission-panel .users-delete-dialog .users-delete-target{display:block;font-size:14px;overflow-wrap:anywhere;color:var(--ink)}
+.dashboard article .users-permission-panel .users-delete-dialog p{text-align:left;font-size:13px;color:var(--muted);margin:10px 0 18px}
+.dashboard article .users-permission-panel .users-delete-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.dashboard article .users-permission-panel .users-delete-actions button{width:auto;min-height:44px;margin:0;padding:10px 16px}
+.dashboard article .users-permission-panel .users-delete-actions button.users-delete-confirm{background:#963c3c;color:#fff;border:1px solid #963c3c}
+.dashboard article .users-permission-panel .users-delete-actions button:focus-visible,.dashboard article .users-permission-panel .users-filters button:focus-visible,.dashboard article .users-permission-panel .users-table button.users-delete:focus-visible{outline:2px solid var(--olive);outline-offset:2px}
+@media(max-width:650px){.dashboard article .users-permission-panel .users-filters{gap:6px}.dashboard article .users-permission-panel .users-filters button{padding:8px 10px;min-height:44px}.dashboard article .users-permission-panel .users-delete-dialog{padding:16px}.dashboard article .users-permission-panel .users-table button.users-delete{min-height:44px}}

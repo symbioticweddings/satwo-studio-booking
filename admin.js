@@ -714,6 +714,14 @@ async function openUserPermissions(body,grid,language,copy){
  sh_se('h2',copy('Pengguna & akses','Users & Permissions'),panel);
  sh_se('p',copy('Jemput pengguna dan urus akses di sini. Maksimum dua Owner aktif.','Invite users and manage their access here. Up to two active Owners.'),panel,'users-intro');
  const status=sh_se('p','',panel,'users-status');status.setAttribute('role','status');
+ const filters=sh_se('div','',panel,'users-filters');
+ filters.setAttribute('role','group');filters.setAttribute('aria-label',copy('Tapis akses pengguna','Filter user access'));
+ let filter='all',cachedRows=[];
+ const filterButtons=new Map();
+ for(const [key,label] of [['all',copy('Semua','All')],['active',copy('Aktif','Active')],['inactive',copy('Tidak aktif','Inactive')]]){
+  const btn=sh_se('button',label,filters,'secondary users-filter');btn.type='button';btn.setAttribute('aria-pressed',String(key===filter));
+  btn.onclick=()=>{if(busy)return;filter=key;renderRows();};filterButtons.set(key,{btn,label});
+ }
  const list=sh_se('div','',panel,'tableScroll users-table');
  const invite=sh_se('form','',panel,'users-form');
  sh_se('h3',copy('Jemput pengguna','Invite user'),invite);
@@ -741,21 +749,67 @@ async function openUserPermissions(body,grid,language,copy){
  const submit=sh_se('button',copy('Simpan akses','Save access'),edit);submit.type='submit';
  editToggle.onclick=()=>{edit.hidden=!edit.hidden;if(!edit.hidden)email.focus();};
  function clearLink(){linkField.value='';linkBox.hidden=true;}
- async function refresh(){
-  const rows=await frameRpc('satwo_list_user_access');if(!panel.isConnected)return;if(!Array.isArray(rows))throw Error('Invalid access response');
+ function canDelete(row){return row.is_self===false&&row.is_active===false&&['admin','shooter'].includes(row.role)&&typeof row.user_id==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(row.user_id);}
+ function renderRows(){
+  if(!panel.isConnected)return;
+  const rows=cachedRows.filter(r=>filter==='all'||(filter==='active'?r.is_active===true:r.is_active===false));
+  for(const [key,{btn,label}] of filterButtons){
+   const count=key==='all'?cachedRows.length:cachedRows.filter(r=>r.is_active===(key==='active')).length;
+   btn.textContent=label+' ('+count+')';btn.setAttribute('aria-pressed',String(key===filter));
+  }
   const roleLabel={owner:'Owner',admin:'Admin',shooter:'Shooter'};
   const state=r=>!r.is_active?copy('Tidak aktif','Inactive'):r.invite_pending?copy('Menunggu jemputan','Invitation pending'):!r.email_confirmed?copy('Belum sah','Not verified'):copy('Aktif','Active');
   table(list,[copy('E-mel','Email'),'Role',copy('Status','Status'),copy('Tindakan','Action')],rows.map(r=>[r.email+(r.is_self?copy(' (Anda)',' (You)'):''),roleLabel[r.role]||r.role,state(r),'']));
+  if(!rows.length)list.textContent=copy('Tiada pengguna dalam senarai ini.','No users in this list.');
   list.querySelectorAll('tbody tr').forEach((tr,i)=>{
    const row=rows[i];const statusCell=tr.cells[2];statusCell.replaceChildren(sh_se('span',state(row),statusCell,'user-state '+(!row.is_active?'user-inactive':row.invite_pending||!row.email_confirmed?'user-pending':'user-active')));if(row.is_self)return;
    const cell=tr.lastElementChild;cell.classList.add('user-actions');
    sh_sb(cell,'Edit',async()=>{edit.hidden=false;email.value=row.email;role.value=row.role;enabled.checked=row.is_active;email.focus();});
+   if(canDelete(row)){
+    const del=sh_se('button',copy('Padam','Delete'),cell,'secondary users-delete');del.type='button';
+    del.setAttribute('aria-label',copy('Padam akses ','Delete access for ')+row.email);
+    del.onclick=()=>openDelete(row);
+   }
    if(row.is_active&&row.invite_pending){
     sh_sb(cell,copy('Pautan baharu','New invite link'),async()=>{if(confirm(copy('Jana pautan baharu? Pautan lama tidak lagi boleh digunakan.','Create a new link? The previous link may no longer work.')))await performInvite(row.email,row.role,'resend','link');});
     sh_sb(cell,copy('Hantar semula emel','Resend email'),async()=>{if(confirm(copy('Hantar semula emel jemputan?','Resend invitation email?')))await performInvite(row.email,row.role,'resend','email');});
    }
   });
   compactTable(list,'compact-users');
+ }
+ async function refresh(){
+  const rows=await frameRpc('satwo_list_user_access');if(!panel.isConnected)return;if(!Array.isArray(rows))throw Error('Invalid access response');
+  cachedRows=rows;renderRows();
+ }
+ function openDelete(row){
+  if(!isOwner()||busy||!panel.isConnected||!canDelete(row)||panel.querySelector('dialog[open]'))return;
+  const dialog=sh_se('dialog','',panel,'users-delete-dialog');
+  const title=sh_se('h3',copy('Padam akses pengguna?','Delete user access?'),dialog);title.id='usersDeleteTitle';dialog.setAttribute('aria-labelledby',title.id);
+  sh_se('strong',row.email,dialog,'users-delete-target');
+  sh_se('p',copy('Akses studio akan dibuang daripada senarai. Akaun log masuk dan sejarah kerja kekal. Anda boleh beri akses semula melalui Urus akaun sedia ada.','Studio access will be removed from the list. The login account and work history will remain. You can grant access again through Manage existing account.'),dialog);
+  const actions=sh_se('div','',dialog,'users-delete-actions');
+  const cancel=sh_se('button',copy('Batal','Cancel'),actions,'secondary');cancel.type='button';cancel.autofocus=true;cancel.onclick=()=>dialog.close();
+  const confirmDelete=sh_se('button',copy('Padam akses','Delete access'),actions,'users-delete-confirm');confirmDelete.type='button';
+  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  confirmDelete.onclick=()=>{if(busy||!dialog.open||!isOwner())return;void run(async()=>{
+   if(!cachedRows.some(r=>r.user_id===row.user_id&&canDelete(r))){dialog.close();status.textContent=copy('Akses telah berubah. Muat semula senarai.','Access changed. Refresh the list.');return;}
+   status.textContent=copy('Memadam akses…','Deleting access…');clearLink();
+   let verified=false;
+   try{
+    const result=await frameRpc('satwo_delete_user_access',{p_user_id:row.user_id});
+    if(result?.success!==true||result?.access_deleted!==true||result?.user_id!==row.user_id)throw Error(copy('Pengesahan padam gagal.','Delete verification failed.'));
+    verified=true;
+    if(email.value.trim().toLowerCase()===row.email.toLowerCase()){email.value='';role.value='shooter';enabled.checked=true;edit.hidden=true;}
+    cachedRows=cachedRows.filter(r=>r.user_id!==row.user_id);renderRows();
+    await refresh();
+    if(cachedRows.some(r=>r.user_id===row.user_id))throw Error(copy('Akses muncul semula. Semak status terkini.','Access reappeared. Review the latest status.'));
+    status.textContent=copy('Akses pengguna berjaya dipadam.','User access deleted.');
+   }catch(err){
+    if(!verified){try{await refresh();}catch{cachedRows=[];renderRows();}}
+    status.textContent=(verified?copy('Padam diterima. Semak senarai semula: ','Delete accepted. Review the list: '):copy('Tidak dapat mengesahkan padam. Semak senarai sebelum cuba lagi: ','Unable to verify deletion. Review the list before retrying: '))+(err.message||String(err));
+   }finally{if(dialog.open)dialog.close();}
+  });};
+  dialog.showModal();
  }
  async function performInvite(target,chosenRole,action,delivery){
   const normalized=target.trim().toLowerCase();clearLink();status.textContent=copy('Memproses jemputan…','Preparing invitation…');
