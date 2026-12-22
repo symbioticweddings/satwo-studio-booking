@@ -1229,6 +1229,46 @@ async function openWhatsAppTemplates(body,grid,language,copy){
  }catch(e){status.textContent=e.message;}
 }
 
+// Build an editable snapshot, never a live or automatically published policy.
+function buildTermsDraft(rows){
+ if(!Array.isArray(rows)||!rows.length)throw Error('No active backdrop configuration');
+ const num=(v,k,min,max,integer=false)=>{
+  if((typeof v!=='number'&&typeof v!=='string')||String(v).trim()==='')throw Error('Missing '+k);
+  const n=Number(v);if(!Number.isFinite(n)||n<min||n>max||(integer&&!Number.isInteger(n)))throw Error('Invalid '+k);return n;
+ };
+ const money=v=>'RM'+v.toFixed(2);
+ const list=rows.map(r=>{
+  const name=String(r.name||'').replace(/\s+/g,' ').trim();if(!name)throw Error('Missing backdrop name');
+  const included=num(r.included_pax,'included pax',0,10000,true);
+  const max=num(r.max_pax,'maximum pax',Math.max(1,included),10000,true);
+  return {name,included,max,normal:money(num(r.base_price,'normal price',0,1e9)),raya:money(num(r.raya_price,'Raya price',0,1e9)),deposit:money(num(r.deposit_amount,'deposit',0,1e9)),extra:money(num(r.extra_pax_price,'extra pax charge',0,1e9)),duration:num(r.session_minutes,'session minutes',5,480,true)};
+ });
+ const lines=fn=>list.map(r=>'• '+r.name+': '+fn(r)).join('\n');
+ const ms=[
+  '01. Tempahan & Deposit\nDeposit bagi setiap slot diperlukan untuk mengesahkan tempahan. Tempahan disahkan selepas bayaran berjaya disahkan oleh sistem.\n'+lines(r=>r.deposit+' / slot'),
+  '02. Harga & Baki Bayaran\nKadar asas setiap slot:\n'+lines(r=>'Biasa '+r.normal+' | Raya '+r.raya)+'\nHarga khas mengikut tarikh, caj tambahan dan promosi yang berkenaan akan dipaparkan semasa tempahan. Baki bayaran dijelaskan di studio melalui tunai atau QR.',
+  '03. Sesi Fotografi\nTempoh sesi fotografi bagi setiap slot:\n'+lines(r=>r.duration+' minit')+'\nMasa buffer antara sesi bukan sebahagian daripada tempoh fotografi pelanggan.',
+  '04. Bilangan Tetamu & Caj Tambahan\n'+lines(r=>r.included+' pax termasuk, maksimum '+r.max+' pax, tambahan '+r.extra+' / pax selepas had termasuk')+'\nKanak-kanak di bawah umur 5 tahun tidak dikira dalam jumlah pax. Keperluan slot tambahan tertakluk kepada pilihan tempahan yang disahkan.',
+  '05. Kehadiran & Kelewatan\nSila hadir mengikut masa tempahan.\n[TETAPKAN: polisi kelewatan, tempoh toleransi dan kesan kepada sesi.]',
+  '06. Pembatalan & Pemulangan Deposit\n[TETAPKAN: syarat pembatalan, kelayakan refund dan polisi jika studio membatalkan sesi.]',
+  '07. Penjadualan Semula\n[TETAPKAN: notis minimum, had pertukaran dan caj jika ada.]',
+  '08. Penghantaran Foto\n[TETAPKAN: tempoh dan kaedah penghantaran, tempoh akses pautan jika berkenaan.]',
+  "09. Pengesahan & Peringatan Tempahan\nPelanggan bersetuju menerima pengesahan dan peringatan tempahan melalui WhatsApp daripada sa’two studio. Pelanggan boleh menghubungi pihak studio untuk menarik balik persetujuan atau meminta kaedah komunikasi alternatif."
+ ];
+ const en=[
+  '01. Booking & Deposit\nA deposit per slot is required to confirm a booking. A booking is confirmed once payment has been verified by the system.\n'+lines(r=>r.deposit+' / slot'),
+  '02. Pricing & Remaining Balance\nBase rates per slot:\n'+lines(r=>'Normal '+r.normal+' | Raya '+r.raya)+'\nApplicable date-specific pricing, additional charges and promotions will be displayed during booking. The remaining balance is payable at the studio by cash or QR.',
+  '03. Photography Session\nPhotography duration per slot:\n'+lines(r=>r.duration+' minutes')+'\nThe buffer between sessions is not part of the customer’s photography session.',
+  '04. Guest Count & Additional Charges\n'+lines(r=>r.included+' guests included, maximum '+r.max+' guests, '+r.extra+' / additional guest beyond the included count')+'\nChildren under 5 are not included in the guest count. Additional slot requirements are subject to the confirmed booking selection.',
+  '05. Attendance & Lateness\nPlease arrive according to your booked time.\n[SET: late arrival policy, grace period and effect on session duration.]',
+  '06. Cancellation & Deposit Refund\n[SET: cancellation terms, refund eligibility and the policy if the studio cancels.]',
+  '07. Rescheduling\n[SET: minimum notice, rescheduling limit and applicable fees.]',
+  '08. Photo Delivery\n[SET: delivery timeframe and method, link access duration if applicable.]',
+  "09. Booking Confirmation & Reminders\nCustomers agree to receive booking confirmations and reminders via WhatsApp from sa’two studio. Customers may contact the studio to withdraw consent or request an alternative communication method."
+ ];
+ return {ms:ms.join('\n\n'),en:en.join('\n\n')};
+}
+
 async function openTerms(body,grid,language,copy){
  if(body.querySelector('.terms-editor'))return;
  saveNav(8,'terms');grid.hidden=true;language.hidden=true;
@@ -1241,13 +1281,40 @@ async function openTerms(body,grid,language,copy){
  sh_se('h2',copy('Terma & syarat','Terms & Conditions'),panel);
  const status=sh_se('p',copy('Memuatkan…','Loading…'),panel,'general-status');status.setAttribute('role','status');
  try{data=await frameRpc('satwo_get_terms_settings');if(!panel.isConnected)return;if(!data?.draft||!data?.published)throw Error('Missing terms settings');
- const meta=sh_se('p','',panel,'terms-meta');const form=sh_se('form','',panel,'general-form');form.onsubmit=e=>e.preventDefault();
+ const meta=sh_se('p','',panel,'terms-meta');
+ const generator=sh_se('section','',panel,'terms-generator');
+ sh_se('h3',copy('Jana template T&C','Generate T&C template'),generator);
+ sh_se('p',copy('Isi kedua-dua bahasa daripada tetapan backdrop aktif. Anda boleh edit semua ayat sebelum simpan atau terbitkan. Harga dan tempoh ialah snapshot semasa; jana semula selepas perubahan tetapan jika perlu.','Fill both languages from current non-archived backdrop settings. Edit any text before saving or publishing. Pricing and timing are snapshots; regenerate after settings change if needed.'),generator);
+ const genActions=sh_se('div','',generator,'terms-generator-actions');
+ const generate=sh_se('button',copy('Jana T&C','Generate T&C'),genActions);generate.type='button';
+ const undo=sh_se('button',copy('Undo template','Undo generation'),genActions,'secondary');undo.type='button';undo.disabled=true;
+ sh_se('small',copy('Polisi yang belum ditetapkan ditandakan [TETAPKAN]. Lengkapkan kedua-dua bahasa sebelum terbit. Mengedit teks tidak mengubah peraturan sistem.','Unconfirmed policies are marked [SET]. Complete both languages before publishing. Editing text does not change system rules.'),generator);
+ let previousBodies=null;
+ const form=sh_se('form','',panel,'general-form');form.onsubmit=e=>e.preventDefault();
  for(const l of ['ms','en']){const section=sh_se('section','',form,'general-section');sh_se('h3',l==='ms'?'Bahasa Melayu':'English',section);fields[l]={};for(const k of ['title','body']){const label=sh_se('label',k==='title'?copy('Tajuk','Title'):copy('Kandungan','Content'),section);const el=sh_se(k==='title'?'input':'textarea','',label);el.value=data.draft[l][k];el.required=true;el.maxLength=k==='title'?200:20000;if(k==='body')el.rows=12;fields[l][k]=el;}}
  const actions=sh_se('div','',form,'terms-actions');const save=sh_se('button',copy('Simpan draf','Save Draft'),actions);const publish=sh_se('button',copy('Terbitkan','Publish'),actions);const preview=sh_se('button',copy('Pratonton','Preview'),actions);for(const b of [save,publish,preview])b.type='button';
  const view=sh_se('section','',panel,'general-section');view.hidden=true;const history=sh_se('section','',panel,'general-section');
  const render=()=>{meta.textContent=copy('Versi diterbitkan: ','Published version: ')+data.published.version+' · '+new Date(data.published.published_at).toLocaleString(copy('ms-MY','en-MY'),{timeZone:'Asia/Kuala_Lumpur'});history.replaceChildren();sh_se('h3',copy('Sejarah versi','Version history'),history);for(const h of data.history||[])sh_se('p','V'+h.version+' · '+new Date(h.published_at).toLocaleString(copy('ms-MY','en-MY'),{timeZone:'Asia/Kuala_Lumpur'}),history);};render();status.textContent='';
+ function busy(value){working=value;for(const el of form.querySelectorAll('input,textarea,button'))el.disabled=value;generate.disabled=value;undo.disabled=value||!previousBodies;}
+ function setBodies(bodies){for(const l of ['ms','en'])fields[l].body.value=bodies[l];view.hidden=true;}
+ generate.onclick=async()=>{
+  if(working||!confirm(copy('Gantikan kandungan BM dan English dengan template baharu? Tajuk dan versi diterbitkan kekal.','Replace both draft bodies with a new template? Titles and published version stay unchanged.')))return;
+  busy(true);status.textContent=copy('Membaca tetapan semasa…','Reading current settings…');
+  try{
+   const registry=await frameRpc('satwo_get_backdrop_registry');if(!Array.isArray(registry))throw Error('Invalid backdrop registry');
+   const active=registry.filter(r=>r.is_archived===false);
+   const rows=await Promise.all(active.map(async r=>{const t=await frameRpc('satwo_get_backdrop_timing',{p_deco:r.id});if(!t||t.id!==r.id)throw Error('Invalid backdrop timing');return {...r,session_minutes:t.session_minutes};}));
+   const generated=buildTermsDraft(rows);
+   if(!panel.isConnected)return;
+   if(Object.values(generated).some(v=>v.length>20000))throw Error('Template too long');
+   previousBodies={ms:fields.ms.body.value,en:fields.en.body.value};setBodies(generated);
+   status.textContent=copy('Template dijana. Isi polisi bertanda [TETAPKAN] dan semak kedua-dua bahasa. Belum disimpan atau diterbitkan.','Template generated. Complete [SET] policies and review both languages. Not saved or published.');
+  }catch(e){status.textContent=copy('Gagal menjana: ','Unable to generate: ')+e.message;}
+  finally{busy(false);}
+ };
+ undo.onclick=()=>{if(working||!previousBodies||!confirm(copy('Pulihkan kandungan sebelum template terakhir dijana?','Restore the bodies from before the last generation?')))return;setBodies(previousBodies);previousBodies=null;undo.disabled=true;status.textContent=copy('Kandungan sebelumnya dipulihkan.','Previous content restored.');};
  preview.onclick=()=>{view.hidden=!view.hidden;view.replaceChildren();if(!view.hidden){const p=payload();for(const l of ['ms','en']){sh_se('h3',p[l].title,view);sh_se('p',p[l].body,view,'terms-preview-body');}}};
- async function persist(doPublish){if(working||!form.reportValidity())return;if(doPublish&&!confirm(copy('Terbitkan kandungan ini kepada pelanggan?','Publish this content to customers?')))return;const p=payload();working=true;for(const el of form.querySelectorAll('input,textarea,button'))el.disabled=true;try{const result=await frameRpc('satwo_save_terms',{p_content:p,p_publish:doPublish,p_expected_updated_at:data.draft_updated_at});if(!result?.draft||!result?.published)throw Error('Missing save result');data=result;render();view.hidden=true;status.textContent=doPublish?copy('Terma diterbitkan.','Terms published.'):copy('Draf disimpan.','Draft saved.');}catch(e){status.textContent=copy('Gagal: ','Failed: ')+e.message;}finally{working=false;for(const el of form.querySelectorAll('input,textarea,button'))el.disabled=false;}}
+ async function persist(doPublish){if(working||!form.reportValidity())return;if(doPublish&&Object.values(payload()).some(v=>/\[(?:TETAPKAN|SET)\s*:/i.test(v.body))){status.textContent=copy('Lengkapkan semua polisi [TETAPKAN] / [SET] dalam kedua-dua bahasa sebelum terbit.','Complete all [TETAPKAN] / [SET] policies in both languages before publishing.');return;}if(doPublish&&!confirm(copy('Terbitkan kandungan ini kepada pelanggan?','Publish this content to customers?')))return;const p=payload();busy(true);try{const result=await frameRpc('satwo_save_terms',{p_content:p,p_publish:doPublish,p_expected_updated_at:data.draft_updated_at});if(!result?.draft||!result?.published)throw Error('Missing save result');data=result;previousBodies=null;render();view.hidden=true;status.textContent=doPublish?copy('Terma diterbitkan.','Terms published.'):copy('Draf disimpan.','Draft saved.');}catch(e){status.textContent=copy('Gagal: ','Failed: ')+e.message;}finally{busy(false);}}
  save.onclick=()=>persist(false);publish.onclick=()=>persist(true);
  }catch(e){status.textContent=copy('Gagal memuatkan: ','Unable to load: ')+e.message;}
 }

@@ -708,3 +708,12 @@ html[data-admin-theme=dark] .dashboard #role{background:#343a31;color:#eceee5;bo
 .dashboard article .users-permission-panel .users-delete-actions button.users-delete-confirm{background:#963c3c;color:#fff;border:1px solid #963c3c}
 .dashboard article .users-permission-panel .users-delete-actions button:focus-visible,.dashboard article .users-permission-panel .users-filters button:focus-visible,.dashboard article .users-permission-panel .users-table button.users-delete:focus-visible{outline:2px solid var(--olive);outline-offset:2px}
 @media(max-width:650px){.dashboard article .users-permission-panel .users-filters{gap:6px}.dashboard article .users-permission-panel .users-filters button{padding:8px 10px;min-height:44px}.dashboard article .users-permission-panel .users-delete-dialog{padding:16px}.dashboard article .users-permission-panel .users-table button.users-delete{min-height:44px}}
+
+/* Terms generator: scoped to the existing bilingual terms editor. */
+.dashboard #languageSettingsBody .terms-editor .terms-generator{margin:0 0 16px;padding:16px;border:1px solid var(--line,#d8d9cc);border-radius:12px;background:var(--surface,#f7f6f0);color:var(--ink,#35392c)}
+.dashboard #languageSettingsBody .terms-editor .terms-generator h3{margin:0 0 6px}
+.dashboard #languageSettingsBody .terms-editor .terms-generator p,.dashboard #languageSettingsBody .terms-editor .terms-generator small{display:block;margin:6px 0;color:var(--muted,#65695a);line-height:1.55;text-align:left}
+.dashboard #languageSettingsBody .terms-editor .terms-generator-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.dashboard #languageSettingsBody .terms-editor .terms-generator-actions button{width:auto;min-height:40px;margin:0;padding:9px 16px}
+.dashboard #languageSettingsBody .terms-editor .terms-generator-actions button.secondary{background:transparent;color:var(--ink,#50553b);border:1px solid var(--line,#c8c9bb)}
+.dashboard #languageSettingsBody .terms-editor .terms-generator-actions button:disabled{opacity:.5;cursor:not-allowed}
