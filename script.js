@@ -64,8 +64,8 @@ const bookingCopy = {
   "Masukkan nama penuh": "Enter your full name",
   "Nombor WhatsApp *": "WhatsApp number *",
   "Contoh: 0123456789": "Example: 0123456789",
-  "Saya bersetuju menerima pengesahan dan peringatan tempahan melalui WhatsApp daripada sa'two studio. (Pilihan)": "I agree to receive booking confirmations and reminders via WhatsApp from sa'two studio. (Optional)",
-  "Anda boleh menarik balik persetujuan dengan menghubungi studio.": "You can withdraw consent by contacting the studio.",
+  "Saya juga bersetuju menerima pengesahan dan peringatan tempahan melalui WhatsApp daripada sa'two studio.": "I also agree to receive booking confirmations and reminders via WhatsApp from sa'two studio.",
+  "Jika tidak mahu menerima WhatsApp, hubungi studio untuk bantuan tempahan melalui e-mel. Anda boleh menarik balik persetujuan pada bila-bila masa.": "If you prefer not to receive WhatsApp messages, contact the studio for booking assistance by email. You may withdraw consent at any time.",
   "Alamat e-mel *": "Email address *",
   "nama@email.com": "name@email.com",
   "Catatan tambahan (pilihan)": "Additional notes (optional)",
@@ -1257,18 +1257,11 @@ const paymentBtn = document.getElementById("continue-payment");
 const nameInput = customerForm.querySelector('input[type="text"]');
 const phoneInput = customerForm.querySelector('input[type="tel"]');
 const emailInput = document.getElementById("customer-email");
-const whatsappOptIn = document.getElementById("whatsapp-opt-in");
 const WHATSAPP_NOTICE_VERSION = "satwo-wa-booking-v1";
-// Do not carry consent across a change of recipient phone number.
-if(whatsappOptIn) {
-    whatsappOptIn.checked = false;
-    if(livePilotRequested) {
-        whatsappOptIn.closest(".terms-agreement").hidden=true;
-        whatsappOptIn.closest(".terms-agreement").style.display="none";
-    }
-    phoneInput.addEventListener("input", () => { whatsappOptIn.checked = false; });
-}
-const whatsappNoticeChoice = () => !livePilotRequested && whatsappOptIn?.checked === true ? WHATSAPP_NOTICE_VERSION : null;
+// Preserve the backend notice-version contract and explicit agreement action.
+// No consent is inferred from entering a phone number or from payment alone.
+// The visible notice offers assisted booking by email for customers declining.
+const whatsappNoticeChoice = () => !livePilotRequested && agreeTerms.checked === true ? WHATSAPP_NOTICE_VERSION : null;
 
 function validateCustomerForm() {
 
@@ -1375,6 +1368,16 @@ const openTermsBtn = document.getElementById("open-terms");
 const closeTermsBtn = document.getElementById("close-terms");
 const agreeTerms = document.getElementById("agree-terms");
 const payDepositBtn = document.getElementById("pay-deposit");
+if (livePilotRequested) {
+    document.getElementById("whatsapp-consent-notice").hidden = true;
+    agreeTerms.removeAttribute("aria-describedby");
+}
+// A changed recipient requires a fresh agreement.
+phoneInput.addEventListener("input", () => {
+    agreeTerms.checked = false;
+    updateDepositButton();
+});
+
 
 async function loadPublishedTerms() {
     const status = document.getElementById('terms-status');
@@ -1577,7 +1580,6 @@ function syncHoldUI(){
     for(const el of document.querySelectorAll(".slot-button,.select-button,#add-slot-btn,#edit-first-slot"))el.disabled=blocked;
     backToBookingBtn.disabled=busy||locked;backToCustomerBtn.disabled=busy||locked;
     for(const el of [nameInput,phoneInput,emailInput,document.getElementById("customer-note"),voucherInput])el.readOnly=busy||locked;
-    if(whatsappOptIn)whatsappOptIn.disabled=busy||locked;
     document.getElementById("check-voucher").disabled=busy||locked;
     agreeTerms.disabled=busy||locked||!publishedTerms;
     updateContinueButton();updateDepositButton();
@@ -1590,7 +1592,6 @@ function restoreSelection(){
 }
 function resetUnreserved(){
     time.value="";resetExtraSlot();expandFirstSlot();
-    if(whatsappOptIn)whatsappOptIn.checked=false;
     agreeTerms.checked=false;customerStep.hidden=true;paymentStep.hidden=true;
     updateSummary();
 }
@@ -1807,7 +1808,6 @@ async function processCheckout(token){
                 holdClient.state.checkout=null;holdClient.save();
                 await displayActiveHold();nameInput.value=original.customer_name;phoneInput.value=original.phone;emailInput.value=original.email;
                 document.getElementById("customer-note").value=original.notes;voucherInput.value=original.voucher_code;
-                if(whatsappOptIn)whatsappOptIn.checked=false;
                 customerStep.hidden=false;paymentStep.hidden=true;validateCustomerForm();
                 agreeTerms.checked=false;publishedTerms=null;await loadPublishedTerms();
                 checkoutMessage.textContent=holdText("Terma dikemas kini. Sila semak dan bersetuju semula.","Terms updated. Review and agree again.");

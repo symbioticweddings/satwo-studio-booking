@@ -1366,3 +1366,15 @@ body:has(#reservation-panel:not([hidden])){padding-bottom:115px}
 
 /* Published popup copy is plain text, with optional line breaks. */
 #reservation-confirm-title,#reservation-confirm-copy{white-space:pre-wrap;overflow-wrap:anywhere}
+
+
+/* Notification choice is part of the existing checkout agreement. */
+.notification-consent {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border, #e2e0d8);
+    font-size: 13px;
+}
+.notification-consent[hidden] { display: none !important; }
+.notification-consent p { margin: 0 0 8px; }
+.notification-consent small { display: block; font-size: 12px; }
