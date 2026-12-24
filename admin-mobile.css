@@ -64,3 +64,73 @@ html[data-admin-theme=dark] .dashboard #languageSettingsBody .appearance-mock :i
   body.dashboard .shell article > .sat-mobile-back > span{font:inherit;color:inherit}
   body.dashboard .shell article > .sat-mobile-back:focus-visible{outline:2px solid var(--olive);outline-offset:2px}
 }
+
+/* Step 40G: shooter mobile only. Owner/admin and desktop are unchanged. */
+@media(max-width:760px){
+  body.dashboard .shell:has(#managerOverview[hidden]):has(#shooterOverview:not([hidden])) article{
+    padding:14px 14px 18px;min-width:0;
+  }
+  body.dashboard .shell:has(#managerOverview[hidden]):has(#shooterOverview:not([hidden])) .top{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"welcome role" "refresh refresh";align-items:center;gap:8px 10px;
+  }
+  body.dashboard .shell:has(#managerOverview[hidden]):has(#shooterOverview:not([hidden])) .top h1{
+    grid-area:welcome;font-size:clamp(22px,6vw,27px);line-height:1.25;overflow-wrap:anywhere;min-width:0;
+  }
+  body.dashboard .shell:has(#managerOverview[hidden]):has(#shooterOverview:not([hidden])) .top #role{
+    grid-area:role;white-space:nowrap;justify-self:end;
+  }
+  body.dashboard .shell:has(#managerOverview[hidden]):has(#shooterOverview:not([hidden])) .top .refresh-data{
+    grid-area:refresh;justify-self:start;margin:0;min-height:40px;padding:8px 12px;
+  }
+  body.dashboard .shell:has(#managerOverview[hidden]):has(#shooterOverview:not([hidden])) .refresh-status:empty{display:none}
+  body.dashboard #overview #shooterOverview{min-width:0;width:100%}
+  body.dashboard #overview #shooterOverview .sh-dash-meta{
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;
+  }
+  body.dashboard #overview #shooterOverview .sh-dash-info{flex:1 1 190px;min-width:0;font-size:12px;line-height:1.5}
+  body.dashboard #overview #shooterOverview .sh-dash-name-button{flex:none;min-height:36px}
+  body.dashboard #overview #shooterOverview .sh-dash-metrics{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0 0 12px;
+  }
+  body.dashboard #overview #shooterOverview .sh-dash-metrics>.panel{
+    display:flex;flex-direction:column;justify-content:space-between;gap:8px;
+    width:100%;min-width:0;min-height:84px;margin:0;padding:12px;
+    background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:none;
+  }
+  body.dashboard #overview #shooterOverview .sh-dash-metrics>.panel>span{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+  body.dashboard #overview #shooterOverview .sh-dash-metrics>.panel>strong{font-size:26px;line-height:1.1;margin:0;color:var(--ink)}
+  body.dashboard #overview #shooterOverview .sh-dash-metrics>.panel:nth-child(3){background:var(--soft);border-color:var(--olive)}
+  /* The previous flex column inherited align-items:start, which shrank cards to content width. */
+  body.dashboard #overview #shooterOverview .sh-dash-layout{
+    display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;justify-items:stretch;
+    gap:10px;width:100%;min-width:0;margin:0;
+  }
+  body.dashboard #overview #shooterOverview .sh-dash-layout>.panel{
+    grid-column:1;grid-row:auto;width:100%;max-width:100%;min-width:0;
+    align-self:stretch;justify-self:stretch;margin:0;padding:14px;
+    border:1px solid var(--line);border-radius:12px;background:var(--surface);box-sizing:border-box;
+  }
+  body.dashboard #overview #shooterOverview .sh-dash-layout h2{
+    font:500 17px/1.3 Georgia,serif;margin:0 0 10px;color:var(--ink);
+  }
+  body.dashboard #overview #shooterOverview .sh-dash-bars{width:100%;max-width:none;gap:3px;margin:12px 0 8px}
+  body.dashboard #overview #shooterOverview .sh-dash-bar-track{height:78px}
+  body.dashboard #overview #shooterOverview .sh-dash-bar small{font-size:clamp(9px,2.7vw,11px);white-space:nowrap}
+  body.dashboard #overview #shooterOverview .sh-dash-bar-value{font-size:11px}
+  body.dashboard #overview #shooterOverview .sh-dash-frame-line{gap:12px;padding:9px 10px;min-width:0}
+  body.dashboard #overview #shooterOverview .sh-dash-frame-line span{min-width:0;overflow-wrap:anywhere}
+  body.dashboard #overview #shooterOverview .sh-dash-frame-line strong{flex:none;text-align:right}
+  body.dashboard #overview #shooterOverview .sh-dash-jump{min-height:40px;margin-top:10px}
+  /* Menu still expands on demand; keep its controls compact when open. */
+  body.dashboard .shell.sat-menu-open:has(#managerOverview[hidden]):has(#shooterOverview:not([hidden])) aside nav{
+    gap:6px;margin-top:12px;
+  }
+  body.dashboard .shell.sat-menu-open:has(#managerOverview[hidden]):has(#shooterOverview:not([hidden])) aside #adminThemeToggle{
+    margin:8px 0 0;min-height:42px;background:var(--soft);color:var(--ink);border:1px solid var(--line);
+  }
+  body.dashboard .shell.sat-menu-open:has(#managerOverview[hidden]):has(#shooterOverview:not([hidden])) aside #logoutSlot{margin:6px 0 0}
+  body.dashboard .shell.sat-menu-open:has(#managerOverview[hidden]):has(#shooterOverview:not([hidden])) aside #logout{
+    margin:0;min-height:42px;color:var(--ink);border:1px solid var(--line);
+  }
+}
